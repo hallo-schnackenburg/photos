@@ -1,0 +1,6 @@
+#!/usr/bin/env ruby
+# Generates the static site from the contents data repo into _site/.
+require "bundler/setup"
+require_relative "../lib/photos"
+
+Photos::Builder.new.call

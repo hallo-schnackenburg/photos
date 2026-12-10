@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+<% if config.noindex -%>
+  <meta name="robots" content="noindex, nofollow">
+<% end -%>
+  <title><%= h [page[:title], config.site_name].compact.join(" – ") %></title>
+<% if page[:description] -%>
+  <meta name="description" content="<%= h page[:description] %>">
+<% end -%>
+  <link rel="canonical" href="<%= h absolute(page[:url]) %>">
+  <meta property="og:site_name" content="<%= h config.site_name %>">
+  <meta property="og:title" content="<%= h page[:title] || config.site_name %>">
+  <meta property="og:url" content="<%= h absolute(page[:url]) %>">
+<% if page[:description] -%>
+  <meta property="og:description" content="<%= h page[:description] %>">
+<% end -%>
+<% if page[:image] -%>
+  <meta property="og:image" content="<%= h page[:image] %>">
+<% end -%>
+  <link rel="stylesheet" href="<%= asset("style.css") %>">
+</head>
+<body class="page-<%= page[:template] %>">
+  <header class="site-header">
+    <div class="wrap">
+      <a class="site-name" href="/"><%= h config.site_name %></a>
+    </div>
+  </header>
+  <main class="wrap">
+<%= body %>
+  </main>
+</body>
+</html>

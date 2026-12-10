@@ -1,0 +1,46 @@
+/* Tweak here first: everything below uses these variables. */
+:root {
+  --accent: #1d5f8a;
+  --text: #1c1f22;
+  --muted: #5f6870;
+  --line: #dde2e6;
+  --bg: #ffffff;
+  --bg-alt: #f5f6f4;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: Charter, "Iowan Old Style", Georgia, serif;
+  --wrap: 72rem;
+  --radius: 6px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 1.0625rem/1.6 var(--font-body); color: var(--text); background: var(--bg); }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 1.25rem; }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0 0.6rem; }
+img { max-width: 100%; height: auto; display: block; }
+.meta { color: var(--muted); font-size: 0.875rem; margin: 0; }
+.meta a { color: inherit; }
+
+.site-header { border-bottom: 1px solid var(--line); }
+.site-header .wrap { padding-top: 0.9rem; padding-bottom: 0.9rem; }
+.site-name { font: 600 1.15rem var(--font-head); color: var(--text); text-decoration: none; }
+
+main { padding-top: 1rem; padding-bottom: 3rem; }
+
+.albums { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.albums a { display: block; color: inherit; text-decoration: none; }
+.albums img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--bg-alt); }
+.album-name { display: block; font: 600 1.1rem var(--font-head); margin-top: 0.5rem; }
+
+.grid { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 3px; background: var(--bg-alt); }
+
+.photo { margin: 1rem 0 0; }
+.photo img { margin: 0 auto; max-height: 80vh; width: auto; border-radius: var(--radius); }
+.photo figcaption { max-width: 44rem; margin: 0.8rem auto 0; }
+.photo figcaption p { margin: 0; color: var(--muted); }
+.pager { display: flex; justify-content: space-between; gap: 1rem; margin: 1.2rem auto; max-width: 44rem; font-size: 0.95rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1.2rem; max-width: 44rem; margin: 1.5rem auto 0; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }

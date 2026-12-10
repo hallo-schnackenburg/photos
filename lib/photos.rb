@@ -1,0 +1,254 @@
+require "cgi"
+require "date"
+require "erb"
+require "fileutils"
+require "json"
+require "set"
+require "yaml"
+
+# The photos of Schnackenburg: albums (folders of objects) and their pictures, from the data repository. Only a picture with a license
+# is shown: somebody has chosen what others may do with it.
+module Photos
+  ROOT = File.expand_path("..", __dir__)
+
+  MONTHS = %w[Januar Februar März April Mai Juni Juli August September Oktober November Dezember].freeze
+
+  LICENSES = {
+    "all_rights" => ["Alle Rechte vorbehalten", nil],
+    "commune"    => ["Nutzung durch Gemeinde und Vereine mit Namensnennung", nil],
+    "cc_by"      => ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de"],
+    "cc_by_sa"   => ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.de"],
+    "cc_by_nc"   => ["CC BY-NC 4.0", "https://creativecommons.org/licenses/by-nc/4.0/deed.de"],
+    "cc0"        => ["Gemeinfrei (CC0)", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"]
+  }.freeze
+
+  OTHERS = "weitere-fotos".freeze
+
+  class Config
+    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :me_base_url, :site_name, :noindex
+
+    def initialize(env = ENV)
+      @data_dir = File.expand_path(env.fetch("CONTENTS_DIR", "../database/dev"), ROOT)
+      @out_dir  = File.join(ROOT, "_site")
+      @base_url = env.fetch("BASE_URL", "https://fotos.schnackenburg.de").chomp("/")
+      files = env["FILES_BASE_URL"].to_s.strip
+      abort "FILES_BASE_URL is not set: the public base URL of the object storage (https://<bucket>.<endpoint host>). Images are only taken from there." if files.empty?
+      @files_base_url = files.chomp("/")
+      # The profiles of the photographers are a service of their own.
+      @me_base_url = env.fetch("ME_BASE_URL", "https://ich.schnackenburg.de").chomp("/")
+      @site_name    = env.fetch("SITE_NAME", "Fotos aus Schnackenburg")
+      @noindex      = env["NOINDEX"] == "1" # test deployments: not for search engines
+    end
+  end
+
+  module Slug
+    TRANSLIT = { "ä" => "ae", "ö" => "oe", "ü" => "ue", "Ä" => "ae", "Ö" => "oe", "Ü" => "ue", "ß" => "ss" }.freeze
+
+    def self.call(text)
+      s = text.to_s.gsub(/[äöüÄÖÜß]/, TRANSLIT).gsub("&", " und ")
+      s = s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "")
+      s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")
+    end
+  end
+
+  Album = Struct.new(:id, :name, :slug, :photos, keyword_init: true) do
+    def url = "/#{slug}/"
+    def cover = photos.first
+    def date = photos.map { |p| p["date"].to_s }.max.to_s
+  end
+
+  # Loads the data repository and derives what the pages need. Nothing here is stored back.
+  class Data
+    attr_reader :config, :albums, :photos
+
+    def initialize(config)
+      @config = config
+      @by_id = {}
+      load_records
+      build_albums
+    end
+
+    def [](id) = @by_id[id]
+
+    # The part of the type before the colon: "object:image" is an object, "folder:collection" a folder.
+    def self.kind(record) = record["type"].to_s.split(":").first
+
+    def image_url(photo, preview: false)
+      files = Array(photo["files"])
+      file  = files.find { |f| f["role"] == "main" } || files.first
+      return unless file && file["path"]
+      path = (Array(file["variants"]).find { |v| v["kind"] == "preview" } || {})["path"] if preview
+      "#{config.files_base_url}/#{path || file["path"]}"
+    end
+
+    # Who made the picture: the people and organizations of `origin.by`.
+    def makers(photo)
+      Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
+    end
+
+    # The address of the public profile of a maker, if the person has one (and agreed to it).
+    def profile_url(record)
+      return unless record["type"] == "person" && record["profile"] == true && record["handle"]
+      "#{config.me_base_url}/#{record["handle"]}/"
+    end
+
+    def label(record) = record["title"] || record["name"] || record["id"]
+
+    def public_tags(photo) = Array(photo["tags"]).reject { |t| t.to_s.start_with?("_") }
+
+    def neighbours(photo)
+      list = photo["album"].photos
+      i = list.index(photo)
+      [i && i > 0 ? list[i - 1] : nil, i ? list[i + 1] : nil]
+    end
+
+    private
+
+    def load_records
+      Dir[File.join(config.data_dir, "{folders,entities,objects}", "**", "*.yaml")].each do |path|
+        record = YAML.safe_load(File.read(path, encoding: "UTF-8"), permitted_classes: [Date, Time])
+        @by_id[record["id"]] = record if record.is_a?(Hash) && record["id"]
+      end
+    end
+
+    def build_albums
+      @photos = @by_id.values.select do |r|
+        Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && !r["license"].to_s.empty? && image_url(r)
+      end
+      used = Set.new
+      grouped = @photos.group_by { |p| album_of(p) }
+      @albums = grouped.map do |folder, photos|
+        name = folder ? folder["name"].to_s : "Weitere Fotos"
+        slug = Slug.call(name)
+        slug = folder ? folder["id"] : OTHERS if slug.empty?
+        slug = "#{slug}-#{folder["id"][-6..]}" if used.include?(slug)
+        used << slug
+        photos = photos.sort_by { |p| [p["date"].to_s, p["title"].to_s] }.reverse
+        Album.new(id: folder && folder["id"], name: name, slug: slug, photos: photos)
+      end.sort_by { |a| [a.date, a.name] }.reverse
+      @albums.each do |album|
+        taken = Set.new
+        album.photos.each do |photo|
+          slug = Slug.call(photo["title"])
+          slug = photo["id"] if slug.empty?
+          slug = "#{slug}-#{photo["id"][-6..]}" if taken.include?(slug)
+          taken << slug
+          photo["album"] = album
+          photo["url"]   = "/#{album.slug}/#{slug}/"
+        end
+      end
+    end
+
+    def album_of(photo)
+      folder = self[photo["parent"]]
+      folder if folder && Data.kind(folder) == "folder" && folder["of"] == "object"
+    end
+  end
+
+  class View
+    attr_reader :data, :config, :page
+
+    def initialize(data, page)
+      @data   = data
+      @config = data.config
+      @page   = page
+    end
+
+    def render(name, locals = {})
+      template = ERB.new(File.read(File.join(ROOT, "templates", "#{name}.html.erb"), encoding: "UTF-8"), trim_mode: "-")
+      b = binding
+      locals.each { |k, v| b.local_variable_set(k, v) }
+      template.result(b)
+    end
+
+    def h(text) = CGI.escapeHTML(text.to_s)
+
+    # "2020", "2026-12", "2026-12-06" (the dates of the data are EDTF) as "2020", "Dezember 2026", "6. Dezember 2026".
+    def date_de(text)
+      y, m, d = text.to_s.split("-")
+      return "" unless y&.match?(/\A\d{4}\z/)
+      return y unless m&.match?(/\A\d{2}\z/)
+      month = MONTHS[m.to_i - 1]
+      return y unless month
+      d&.match?(/\A\d{2}\z/) ? "#{d.to_i}. #{month} #{y}" : "#{month} #{y}"
+    end
+
+    def photos_count(n) = n == 1 ? "1 Foto" : "#{n} Fotos"
+
+    def absolute(url) = "#{config.base_url}#{url}"
+
+    def asset(name)
+      path = File.join(ROOT, "assets", name)
+      "/assets/#{name}?v=#{File.mtime(path).to_i}"
+    end
+
+    # The line under a picture: the credit as it was written, else the makers.
+    def credit(photo)
+      photo["credit"] || data.makers(photo).map { |m| data.label(m) }.join(", ").then { |t| t.empty? ? nil : "Foto: #{t}" }
+    end
+
+    def license_label(photo) = LICENSES.dig(photo["license"], 0) || photo["license"]
+
+    def license_url(photo) = LICENSES.dig(photo["license"], 1)
+  end
+
+  class Builder
+    def initialize(config = Config.new)
+      @config = config
+    end
+
+    def call
+      started = Time.now
+      @data = Data.new(@config)
+      @tmp = "#{@config.out_dir}.tmp"
+      FileUtils.rm_rf(@tmp)
+      FileUtils.mkdir_p(@tmp)
+      @pages = []
+
+      page("/", "index", title: nil, description: "Fotos aus Schnackenburg an der Elbe: Alben, Veranstaltungen, Orte.", image: cover_image)
+      @data.albums.each do |album|
+        page(album.url, "album", title: album.name, album: album, description: "#{album.name}: #{album.photos.size == 1 ? "1 Foto" : "#{album.photos.size} Fotos"}.", image: @data.image_url(album.cover))
+      end
+      @data.photos.each do |photo|
+        page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
+      end
+      page("/404.html", "not_found", title: "Seite nicht gefunden", file: "404.html", sitemap: false)
+
+      write("sitemap.xml", sitemap)
+      write("robots.txt", @config.noindex ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\nSitemap: #{@config.base_url}/sitemap.xml\n")
+      write("_headers", "/*\n  X-Robots-Tag: noindex, nofollow\n") if @config.noindex
+      FileUtils.cp_r(File.join(ROOT, "assets"), File.join(@tmp, "assets"))
+
+      FileUtils.rm_rf(@config.out_dir)
+      FileUtils.mv(@tmp, @config.out_dir)
+      puts format("Built %d pages (%d albums, %d photos) from %s in %.2fs", @pages.size, @data.albums.size, @data.photos.size, @config.data_dir, Time.now - started)
+    end
+
+    private
+
+    def cover_image
+      first = @data.albums.first&.cover
+      first && @data.image_url(first)
+    end
+
+    def page(url, template, title:, description: nil, image: nil, file: nil, sitemap: true, **locals)
+      meta = { url: url, title: title, description: description, image: image, template: template }
+      view = View.new(@data, meta)
+      body = view.render(template, locals)
+      html = view.render("layout", body: body)
+      write(file || File.join(url.delete_prefix("/"), "index.html"), html)
+      @pages << url if sitemap
+    end
+
+    def write(rel, content)
+      path = File.join(@tmp, rel)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, content)
+    end
+
+    def sitemap
+      urls = @pages.map { |u| "  <url><loc>#{CGI.escapeHTML(@config.base_url + u)}</loc></url>" }
+      %(<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n#{urls.join("\n")}\n</urlset>\n)
+    end
+  end
+end

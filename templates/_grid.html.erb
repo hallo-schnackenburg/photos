@@ -1,0 +1,9 @@
+<ul class="grid">
+<% photos.each do |photo| -%>
+  <li>
+    <a href="<%= photo["url"] %>">
+      <img src="<%= h data.image_url(photo, preview: true) %>" alt="<%= h photo["alt"] || data.label(photo) %>" loading="lazy">
+    </a>
+  </li>
+<% end -%>
+</ul>

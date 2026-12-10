@@ -1,0 +1,41 @@
+<% album = photo["album"]; previous, following = data.neighbours(photo); makers = data.makers(photo) -%>
+<p class="meta"><a href="/">Alle Alben</a> · <a href="<%= album.url %>"><%= h album.name %></a></p>
+<figure class="photo">
+  <img src="<%= h data.image_url(photo) %>" alt="<%= h photo["alt"] || data.label(photo) %>">
+  <figcaption>
+    <h1><%= h data.label(photo) %></h1>
+<% if photo["caption"] -%>
+    <p><%= h photo["caption"] %></p>
+<% end -%>
+  </figcaption>
+</figure>
+<nav class="pager" aria-label="Fotos im Album">
+<% if previous -%>
+  <a rel="prev" href="<%= previous["url"] %>">← <%= h data.label(previous) %></a>
+<% else -%>
+  <span></span>
+<% end -%>
+<% if following -%>
+  <a rel="next" href="<%= following["url"] %>"><%= h data.label(following) %> →</a>
+<% end -%>
+</nav>
+<dl class="facts">
+<% unless date_de(photo["date"]).empty? -%>
+  <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
+<% end -%>
+<% if credit(photo) || makers.any? -%>
+  <dt>Foto</dt>
+  <dd>
+<% if makers.any? -%>
+<%= makers.map { |m| (url = data.profile_url(m)) ? %(<a href="#{h url}">#{h data.label(m)}</a>) : h(data.label(m)) }.join(", ") %>
+<% else -%>
+    <%= h credit(photo) %>
+<% end -%>
+  </dd>
+<% end -%>
+  <dt>Lizenz</dt>
+  <dd><%= license_url(photo) ? %(<a href="#{h license_url(photo)}" rel="license">#{h license_label(photo)}</a>) : h(license_label(photo)) %></dd>
+<% if data.public_tags(photo).any? -%>
+  <dt>Tags</dt><dd><%= data.public_tags(photo).map { |t| h(t) }.join(", ") %></dd>
+<% end -%>
+</dl>
