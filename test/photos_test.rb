@@ -7,11 +7,13 @@ class PhotosTest < Minitest::Test
   FOLDER = "01aaaaaaaaaaaaaaaaaaaaaaaa"
   ANNA   = "01bbbbbbbbbbbbbbbbbbbbbbbb"
   BERT   = "01cccccccccccccccccccccc"
+  COLLECTION = "01ffffffffffffffffffffffff"
+  PERSONAL   = "01hhhhhhhhhhhhhhhhhhhhhhhh"
 
   def setup
     @dir = Dir.mktmpdir
     @out = Dir.mktmpdir
-    write("folders", FOLDER, "type" => "folder:collection", "of" => "object", "name" => "Lichterfest 2026")
+    write("folders", FOLDER, "type" => "folder:album", "of" => "object", "name" => "Lichterfest 2026")
     write("entities", ANNA, "type" => "person", "name" => "Anna Beispiel", "handle" => "anna", "profile" => true)
     write("entities", BERT, "type" => "person", "name" => "Bert Ohne", "handle" => "bert")
   end
@@ -28,7 +30,7 @@ class PhotosTest < Minitest::Test
 
   def photo(id, license: "cc_by", **fields)
     write("objects", id, { "type" => "object:image", "title" => "Bild #{id[-2..]}", "parent" => FOLDER,
-                           "files" => [{ "role" => "main", "path" => "files/#{id[-2..]}/original.jpg" }] }.merge(license ? { "license" => license } : {}).merge(fields))
+                           "files" => [{ "role" => "main", "path" => "files/#{id[-2..]}/original.jpg" }] }.merge(license ? { "license" => license } : {}).merge(fields.transform_keys(&:to_s)))
   end
 
   def build
@@ -39,13 +41,35 @@ class PhotosTest < Minitest::Test
     Dir[File.join(@out, "**", "*")].select { |f| File.file?(f) }.to_h { |f| [f.delete_prefix("#{@out}/"), File.read(f)] }
   end
 
-  def test_only_pictures_with_a_license_are_shown
+  def test_only_pictures_in_albums_are_shown_with_or_without_a_license
     photo("01dddddddddddddddddddddd01")
     photo("01dddddddddddddddddddddd02", license: nil)
+    write("folders", COLLECTION, "type" => "folder:collection", "of" => "object", "name" => "Archiv")
+    photo("01dddddddddddddddddddddd03", "parent" => COLLECTION)
     files = build
-    assert_includes files["index.html"], "1 Foto"
-    assert_equal 1, files.keys.count { |k| k.start_with?("lichterfest-2026/") && k != "lichterfest-2026/index.html" }
-    refute files.values.join.include?("files/02/original.jpg")
+    assert_includes files["index.html"], "2 Fotos"
+    refute_includes files.keys.join, "archiv"
+    refute files.values.join.include?("files/03/original.jpg")
+    assert files.values.join.include?("files/02/original.jpg")
+  end
+
+  def test_a_picture_without_a_license_is_all_rights_reserved
+    photo("01dddddddddddddddddddddd01", license: nil)
+    assert(build.values.any? { |t| t.include?("Alle Rechte vorbehalten") })
+  end
+
+  def test_a_folder_with_the_subtype_album_counts
+    write("folders", COLLECTION, "type" => "folder", "subtype" => "album", "of" => "object", "name" => "Zweiter")
+    photo("01dddddddddddddddddddddd01", "parent" => COLLECTION)
+    assert build.key?("zweiter/index.html")
+  end
+
+  def test_the_owner_of_the_album_or_of_the_folder_above_it_made_the_pictures
+    write("folders", PERSONAL, "type" => "folder:personal", "of" => "object", "name" => "Anna", "owner" => ANNA)
+    write("folders", COLLECTION, "type" => "folder:album", "of" => "object", "name" => "Im persönlichen Ordner", "parent" => PERSONAL)
+    photo("01dddddddddddddddddddddd01", "parent" => COLLECTION)
+    page = build.find { |k, _| k.start_with?("im-persoenlichen-ordner/bild-") }&.last
+    assert_includes page, 'href="https://ich.schnackenburg.de/anna/"'
   end
 
   def test_album_and_photo_pages
@@ -77,10 +101,11 @@ class PhotosTest < Minitest::Test
     assert(build.values.any? { |t| t.include?("© Foto: Jemand") })
   end
 
-  def test_pictures_without_an_album_go_to_other_photos
+  def test_pictures_outside_of_albums_are_not_shown
     write("objects", "01dddddddddddddddddddddd03", "type" => "object:image", "title" => "Ohne Ordner", "license" => "cc0",
                                                   "files" => [{ "role" => "main", "path" => "files/03/original.jpg" }])
-    assert_includes build["index.html"], "Weitere Fotos"
+    refute_includes build["index.html"], "Ohne Ordner"
+    assert_includes build["index.html"], "Noch keine Fotos"
   end
 
   def test_test_deployments_are_not_for_search_engines

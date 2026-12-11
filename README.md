@@ -1,6 +1,6 @@
 # photos
 
-The photos of Schnackenburg as a small static site: albums (folders of objects), each picture on a page of its own with maker, date and license. Generated from the contents data repo. Only a picture with a **license** is shown: somebody has chosen what others may do with it.
+The photos of Schnackenburg as a small static site: albums (folders of objects), each picture on a page of its own with maker, date and license. Generated from the contents data repo. Only what lies in an **album** is shown.
 
 ```sh
 bundle install
@@ -20,7 +20,9 @@ Settings (environment variables):
 | `SITE_NAME`      | `Fotos aus Schnackenburg`       | title |
 | `NOINDEX`        | –                               | `1`: not for search engines; the build workflow sets it for everything but the production data |
 
-What is shown: objects of the type `object:image` with a `license`. An album is a folder of objects (`of: object`); pictures without one are in "Weitere Fotos". The maker is `origin.by` of the object; the line under a picture is its `credit` if it has one.
+What is shown: objects of the type `object:image` whose parent is an album, a folder of objects of the subtype album (`folder:album`). An album may lie anywhere: free-standing (an event with pictures of several people) or in the personal folder of a person (`folder:personal`, with `owner`). Everything in an album is public; pictures outside albums (the archive) are not shown. Each picture lies in exactly one album.
+
+The maker of a picture is its `origin.by`, else the `owner` of its album or of the nearest folder above it; a maker links to the profile only if the person has `profile: true` and a `handle`. The license is optional: without one the page says all rights reserved. The line under a picture without a maker is its `credit`.
 
 Build and deployment (`.github/workflows/build.yml`): a client of the data repository, like `website`; it needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variable `FILES_BASE_URL` in this repository. Cloudflare Pages project `schnackenburg-photos`.
 

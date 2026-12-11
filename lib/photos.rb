@@ -6,8 +6,10 @@ require "json"
 require "set"
 require "yaml"
 
-# The photos of Schnackenburg: albums (folders of objects) and their pictures, from the data repository. Only a picture with a license
-# is shown: somebody has chosen what others may do with it.
+# The photos of Schnackenburg: albums and their pictures, from the data repository. An album is a folder of objects of the subtype album
+# (`folder:album`); it may lie in the personal folder of a person (`folder:personal`) or anywhere else. What lies in an album is public.
+# A picture is made by its `origin.by`, else by the owner of its album (or of the folder the album lies in). A license is optional:
+# without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
 
@@ -22,7 +24,7 @@ module Photos
     "cc0"        => ["Gemeinfrei (CC0)", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"]
   }.freeze
 
-  OTHERS = "weitere-fotos".freeze
+  ALL_RIGHTS = "all_rights".freeze
 
   class Config
     attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :me_base_url, :site_name, :noindex
@@ -51,7 +53,7 @@ module Photos
     end
   end
 
-  Album = Struct.new(:id, :name, :slug, :photos, keyword_init: true) do
+  Album = Struct.new(:id, :name, :slug, :photos, :folder, keyword_init: true) do
     def url = "/#{slug}/"
     def cover = photos.first
     def date = photos.map { |p| p["date"].to_s }.max.to_s
@@ -73,6 +75,12 @@ module Photos
     # The part of the type before the colon: "object:image" is an object, "folder:collection" a folder.
     def self.kind(record) = record["type"].to_s.split(":").first
 
+    # "folder:album", or a folder with the subtype album.
+    def self.album?(record)
+      return false unless kind(record) == "folder" && record["of"] == "object"
+      record["type"] == "folder:album" || record["subtype"] == "album"
+    end
+
     def image_url(photo, preview: false)
       files = Array(photo["files"])
       file  = files.find { |f| f["role"] == "main" } || files.first
@@ -81,9 +89,22 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `origin.by`.
+    # Who made the picture: the people and organizations of `origin.by`, else the owner of the album or of the folder it lies in.
     def makers(photo)
-      Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
+      by = Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
+      return by if by.any?
+      owner = owner_of(photo["album"] ? photo["album"].folder : album_of(photo))
+      owner ? [owner] : []
+    end
+
+    # The owner of a folder, or of the nearest folder above it that has one.
+    def owner_of(folder)
+      seen = Set.new
+      while folder && seen.add?(folder["id"])
+        owner = self[folder["owner"]] if folder["owner"]
+        return owner if owner
+        folder = self[folder["parent"]]
+      end
     end
 
     # The address of the public profile of a maker, if the person has one (and agreed to it).
@@ -113,18 +134,18 @@ module Photos
 
     def build_albums
       @photos = @by_id.values.select do |r|
-        Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && !r["license"].to_s.empty? && image_url(r)
+        Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && album_of(r) && image_url(r)
       end
       used = Set.new
       grouped = @photos.group_by { |p| album_of(p) }
       @albums = grouped.map do |folder, photos|
-        name = folder ? folder["name"].to_s : "Weitere Fotos"
+        name = folder["name"].to_s
         slug = Slug.call(name)
-        slug = folder ? folder["id"] : OTHERS if slug.empty?
+        slug = folder["id"] if slug.empty?
         slug = "#{slug}-#{folder["id"][-6..]}" if used.include?(slug)
         used << slug
         photos = photos.sort_by { |p| [p["date"].to_s, p["title"].to_s] }.reverse
-        Album.new(id: folder && folder["id"], name: name, slug: slug, photos: photos)
+        Album.new(id: folder["id"], name: name, slug: slug, photos: photos, folder: folder)
       end.sort_by { |a| [a.date, a.name] }.reverse
       @albums.each do |album|
         taken = Set.new
@@ -139,9 +160,10 @@ module Photos
       end
     end
 
+    # The album a picture lies in (its parent), if the parent is an album.
     def album_of(photo)
       folder = self[photo["parent"]]
-      folder if folder && Data.kind(folder) == "folder" && folder["of"] == "object"
+      folder if folder && Data.album?(folder)
     end
   end
 
@@ -187,9 +209,10 @@ module Photos
       photo["credit"] || data.makers(photo).map { |m| data.label(m) }.join(", ").then { |t| t.empty? ? nil : "Foto: #{t}" }
     end
 
-    def license_label(photo) = LICENSES.dig(photo["license"], 0) || photo["license"]
+    # A picture without a license is all rights reserved.
+    def license_label(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 0) || photo["license"]
 
-    def license_url(photo) = LICENSES.dig(photo["license"], 1)
+    def license_url(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 1)
   end
 
   class Builder
