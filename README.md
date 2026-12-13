@@ -31,3 +31,10 @@ Layout:
 - `lib/photos.rb` – loading, albums, URLs, build
 - `templates/` – ERB templates; `layout.html.erb` wraps every page, `_*.html.erb` are partials
 - `assets/style.css` – all styling; variables at the top
+
+## Anmeldung und „Meine Fotos“
+
+Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist. `/mein/` (`assets/mine.js`) lädt Fotos hoch
+(Prüfsumme und Vorschaubilder im Browser, Dateien direkt in den Speicher) und ruft dafür `/api/photos/*` auf. Die Funktion `functions/api` leitet das an den Worker des Editors weiter
+(`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung: `editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.
+

@@ -1,0 +1,13 @@
+# Pages project of the test photo site (fotos.dev.schnackenburg.de), made of the data of database-dev. See wrangler.production.toml.
+# Create it once: npx wrangler pages project create schnackenburg-photos-dev --production-branch main
+name = "schnackenburg-photos-dev"
+pages_build_output_dir = "_site"
+compatibility_date = "2026-09-01"
+
+[[env.production.services]]
+binding = "API"
+service = "contents-editor-worker-dev"
+
+[[env.preview.services]]
+binding = "API"
+service = "contents-editor-worker-dev"

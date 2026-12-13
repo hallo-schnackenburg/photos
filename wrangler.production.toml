@@ -1,0 +1,14 @@
+# Pages project of the production photo site (fotos.schnackenburg.de). The build workflow copies the file of the environment to wrangler.toml
+# before it deploys. Only what the Function in functions/ needs is here: the service binding to the Worker of the editor, which answers
+# /api/photos/*. A Worker has to exist before a site that is bound to it is deployed.
+name = "schnackenburg-photos"
+pages_build_output_dir = "_site"
+compatibility_date = "2026-09-01"
+
+[[env.production.services]]
+binding = "API"
+service = "contents-editor-worker-production"
+
+[[env.preview.services]]
+binding = "API"
+service = "contents-editor-worker-production"

@@ -27,7 +27,7 @@ module Photos
   ALL_RIGHTS = "all_rights".freeze
 
   class Config
-    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :me_base_url, :site_name, :noindex
+    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :me_base_url, :id_base_url, :site_name, :noindex
 
     def initialize(env = ENV)
       @data_dir = File.expand_path(env.fetch("CONTENTS_DIR", "../database/dev"), ROOT)
@@ -38,6 +38,8 @@ module Photos
       @files_base_url = files.chomp("/")
       # The profiles of the photographers are a service of their own.
       @me_base_url = env.fetch("ME_BASE_URL", "https://ich.schnackenburg.de").chomp("/")
+      # The sign-in service: its address is where the header sends people to sign in, and where the pages ask who is signed in.
+      @id_base_url = env.fetch("ID_BASE_URL", "https://id.schnackenburg.de").chomp("/")
       @site_name    = env.fetch("SITE_NAME", "Fotos aus Schnackenburg")
       @noindex      = env["NOINDEX"] == "1" # test deployments: not for search engines
     end
@@ -235,6 +237,7 @@ module Photos
       @data.photos.each do |photo|
         page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
+      page("/mein/", "mine", title: "Meine Fotos", noindex: true, sitemap: false)
       page("/404.html", "not_found", title: "Seite nicht gefunden", file: "404.html", sitemap: false)
 
       write("sitemap.xml", sitemap)
@@ -254,8 +257,8 @@ module Photos
       first && @data.image_url(first)
     end
 
-    def page(url, template, title:, description: nil, image: nil, file: nil, sitemap: true, **locals)
-      meta = { url: url, title: title, description: description, image: image, template: template }
+    def page(url, template, title:, description: nil, image: nil, file: nil, sitemap: true, noindex: false, **locals)
+      meta = { url: url, title: title, description: description, image: image, template: template, noindex: noindex }
       view = View.new(@data, meta)
       body = view.render(template, locals)
       html = view.render("layout", body: body)

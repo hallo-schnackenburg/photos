@@ -117,4 +117,27 @@ class PhotosTest < Minitest::Test
     assert_includes File.read(File.join(@out, "robots.txt")), "Disallow: /"
     assert_includes File.read(File.join(@out, "_headers")), "noindex"
   end
+
+  def test_every_page_has_the_sign_in_link_and_the_script_that_replaces_it
+    photo("01dddddddddddddddddddddd01")
+    files = build
+    index = files["index.html"]
+    assert_includes index, '<nav class="account" data-id="https://id.schnackenburg.de">'
+    assert_includes index, 'href="https://id.schnackenburg.de/?return=https%3A%2F%2Ff.example.de%2F"'
+    assert_match(%r{<script defer src="/assets/account\.js\?v=\d+"></script>}, index)
+  end
+
+  def test_the_address_of_the_sign_in_service_can_be_set
+    config = Photos::Config.new({ "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "ID_BASE_URL" => "https://id.dev.example.de/" })
+    assert_equal "https://id.dev.example.de", config.id_base_url
+  end
+
+  def test_my_photos_page_is_there_for_the_script_and_not_for_search_engines
+    files = build
+    page = files["mein/index.html"]
+    assert_includes page, '<div id="mine" data-id="https://id.schnackenburg.de" data-files="https://files.example.de" data-api="/api"></div>'
+    assert_includes page, 'name="robots" content="noindex, nofollow"'
+    refute_includes files["sitemap.xml"], "/mein/"
+  end
 end
+

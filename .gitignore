@@ -3,3 +3,4 @@ _site.tmp/
 .tmp/
 .bundle/
 tmp/
+wrangler.toml
