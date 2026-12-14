@@ -32,9 +32,10 @@ Layout:
 - `templates/` – ERB templates; `layout.html.erb` wraps every page, `_*.html.erb` are partials
 - `assets/style.css` – all styling; variables at the top
 
-## Anmeldung und „Meine Fotos“
+## Hochladen, Anmeldung und „Meine Fotos“
 
-Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist. `/mein/` (`assets/mine.js`) lädt Fotos hoch
-(Prüfsumme und Vorschaubilder im Browser, Dateien direkt in den Speicher) und ruft dafür `/api/photos/*` auf. Die Funktion `functions/api` leitet das an den Worker des Editors weiter
-(`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung: `editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.
-
+`/hochladen/#<Schlüssel>` (`assets/upload.js`) ist die Seite zum Upload-Link eines Albums: Wer den Link hat, lädt Fotos in dieses Album, ohne Konto (Prüfsumme und Vorschaubilder im Browser, Dateien
+direkt in den Speicher, danach `/api/photos/album/*`). Der Browser merkt sich ein Geheimnis für seine Uploads; mit „Als Meine Fotos speichern“ meldet man sich an, und `/mein/` (`assets/mine.js`)
+übernimmt die Bilder des Browsers. Dort ändert und löscht man seine eigenen Fotos. Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist.
+Die Funktion `functions/api` leitet `/api` an den Worker des Editors weiter (`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung und Links der Alben:
+`editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.

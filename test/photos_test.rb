@@ -139,5 +139,31 @@ class PhotosTest < Minitest::Test
     assert_includes page, 'name="robots" content="noindex, nofollow"'
     refute_includes files["sitemap.xml"], "/mein/"
   end
-end
 
+  def test_upload_page_is_there_for_the_link_and_not_for_search_engines
+    files = build
+    page = files["hochladen/index.html"]
+    assert_includes page, '<div id="upload" data-id="https://id.schnackenburg.de" data-api="/api"></div>'
+    assert_includes page, 'name="robots" content="noindex, nofollow"'
+    refute_includes files["sitemap.xml"], "/hochladen/"
+  end
+
+  def test_a_picture_is_credited_to_its_owner_when_uploaded_and_nobody_else_is_named
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"])
+    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
+    assert(pages.any? { |p| p.include?('href="https://ich.schnackenburg.de/anna/"') })
+  end
+
+  def test_the_owner_of_a_picture_that_was_not_uploaded_is_no_maker
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA)
+    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
+    refute(pages.any? { |p| p.include?("/anna/") })
+  end
+
+  def test_the_credit_of_a_picture_comes_before_its_owner
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"], "credit" => "© Jemand")
+    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
+    assert(pages.any? { |p| p.include?("© Jemand") })
+    refute(pages.any? { |p| p.include?("/anna/") })
+  end
+end

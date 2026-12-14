@@ -65,3 +65,7 @@ main { padding-top: 1rem; padding-bottom: 3rem; }
 .mine-card textarea:hover, .mine-card textarea:focus { border-color: var(--line); background: var(--bg); }
 .mine-card textarea[placeholder="Titel"] { font-weight: 600; }
 .mine-actions { display: flex; justify-content: space-between; gap: 0.5rem; }
+.mine-album { color: var(--muted); font-size: 0.9rem; align-self: center; }
+.upload-note { color: var(--muted); }
+.upload-count { margin: 0.5rem 0 0; }
+.upload-next { margin: 0.5rem 0 0; }

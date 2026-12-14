@@ -8,7 +8,7 @@
 #           comment of the pull request
 #
 # Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID, and the variable FILES_BASE_URL (the public address of the
-# object storage, https://<bucket>.<endpoint host>); optionally the variables BASE_URL (the address of the site), ME_BASE_URL (the address of the profiles) and ID_BASE_URL (the sign-in service; by default id.schnackenburg.de for production and id.dev.schnackenburg.de for the rest).
+# object storage, https://<bucket>.<endpoint host>); optionally the variables BASE_URL (the address of the site), ME_BASE_URL (the address of the profiles) and ID_BASE_URL (the sign-in service); without them the addresses follow the environment (fotos./ich./id. + schnackenburg.de for production, + dev.schnackenburg.de for database-dev).
 # The pictures API (functions/api, wrangler.<environment>.toml) is bound to the Worker of the editor of that environment (contents-editor-worker-dev, ...): it has to be deployed first.
 
 name: build
@@ -60,12 +60,17 @@ jobs:
         env:
           CONTENTS_DIR: ${{ runner.temp }}/data
           FILES_BASE_URL: ${{ vars.FILES_BASE_URL }}
-          BASE_URL: ${{ vars.BASE_URL || 'https://schnackenburg-photos.pages.dev' }}
-          ME_BASE_URL: ${{ vars.ME_BASE_URL || 'https://schnackenburg-me.pages.dev' }}
+          BASE_URL: ${{ vars.BASE_URL }}
+          ME_BASE_URL: ${{ vars.ME_BASE_URL }}
           ID_BASE_URL: ${{ vars.ID_BASE_URL }}
         run: |
           # Test deployments (everything but the production data) are not for search engines, and use the test sign-in.
           if [ "${SOURCE#*/}" != database-production ]; then export NOINDEX=1; fi
+          # The addresses of the sites of this environment, unless a variable of the repository says otherwise: fotos.schnackenburg.de and
+          # ich.schnackenburg.de for production, fotos.dev.schnackenburg.de and ich.dev.schnackenburg.de for database-dev, and so on.
+          env="${SOURCE#*/}"; env="${env#database-}"
+          if [ "$env" = production ]; then domain=schnackenburg.de; else domain="$env.schnackenburg.de"; fi
+          export BASE_URL="${BASE_URL:-https://fotos.$domain}" ME_BASE_URL="${ME_BASE_URL:-https://ich.$domain}"
           if [ -z "$ID_BASE_URL" ]; then
             if [ "${SOURCE#*/}" = database-production ]; then export ID_BASE_URL=https://id.schnackenburg.de; else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
           fi

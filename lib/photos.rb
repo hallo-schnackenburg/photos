@@ -7,8 +7,8 @@ require "set"
 require "yaml"
 
 # The photos of Schnackenburg: albums and their pictures, from the data repository. An album is a folder of objects of the subtype album
-# (`folder:album`); it may lie in the personal folder of a person (`folder:personal`) or anywhere else. What lies in an album is public.
-# A picture is made by its `origin.by`, else by the owner of its album (or of the folder the album lies in). A license is optional:
+# (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
+# A picture is made by its `origin.by`, else by its `owner` if it came in through an upload link, else by the owner of its album (or of the folder the album lies in). A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
@@ -91,10 +91,15 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `origin.by`, else the owner of the album or of the folder it lies in.
+    # Who made the picture: the people and organizations of `origin.by`, else the person who uploaded it, else the owner of the album or of
+    # the folder it lies in.
     def makers(photo)
       by = Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
       return by if by.any?
+      # The owner of an uploaded picture is only named when nobody wrote a credit line (the credit says who really took the picture); the owner
+      # of another picture may be a lender, and no maker.
+      holder = self[photo["owner"]] if photo["owner"] && photo["credit"].to_s.empty? && Array(photo["tags"]).include?("_upload")
+      return [holder] if holder
       owner = owner_of(photo["album"] ? photo["album"].folder : album_of(photo))
       owner ? [owner] : []
     end
@@ -238,6 +243,7 @@ module Photos
         page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
       page("/mein/", "mine", title: "Meine Fotos", noindex: true, sitemap: false)
+      page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)
       page("/404.html", "not_found", title: "Seite nicht gefunden", file: "404.html", sitemap: false)
 
       write("sitemap.xml", sitemap)
