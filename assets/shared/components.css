@@ -1,0 +1,75 @@
+/* Shared components of the Schnackenburg apps. Needs tokens.css. Source of truth: the `style` folder (copies come through `bin/sync`). */
+
+/* --- focus: one ring everywhere, shown for the keyboard only --- */
+:where(a, button, textarea, input, summary):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* --- header --- */
+.site-header { border: 0; }
+.site-header .wrap { padding-top: 0.9rem; padding-bottom: 0.9rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.site-name { font: 650 1.1rem var(--font-head); letter-spacing: -0.02em; color: var(--text); text-decoration: none; }
+.account { display: flex; gap: 1rem; align-items: baseline; font-size: 0.95rem; }
+.account a, .account button { font: inherit; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: none; cursor: pointer; }
+.account a:hover, .account button:hover { color: var(--text); }
+
+/* --- type --- */
+h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0 0.6rem; }
+.title { margin: 1.6rem 0 0.3rem; font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+.subtitle { margin: 0 0 1.4rem; color: var(--muted); }
+.meta { color: var(--muted); font-size: 0.875rem; margin: 0; }
+.meta a { color: inherit; }
+.status { min-height: 1.5rem; margin: 0.4rem 0; color: var(--muted); }
+.status.error { color: var(--danger); }
+.status:empty { display: none; }
+
+/* --- pills: outline pills lead somewhere (back, album, person); the amber button is the one action of a page --- */
+/* Two sizes only: regular (2.4rem: pill, back, button, danger) and large (.button.block, the dialog's yes). The chip inside facts is text-sized. */
+.pill, .back, .button, .danger { display: inline-flex; align-items: center; justify-content: center; min-height: 2.4rem; padding: 0 1.1rem; border-radius: var(--radius-pill); font: 400 0.95rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; }
+.pill, .back { border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); background: none; color: var(--text); }
+@media (hover: hover) { a.pill:hover, .back:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+.button { border: 0; background: var(--action); color: var(--on-action); font-weight: 650; transition: transform 0.12s ease, filter 0.12s ease; }
+.button.block { display: flex; width: 100%; min-height: 3.4rem; font-size: 1.1rem; letter-spacing: -0.01em; }
+@media (hover: hover) { .button:hover { filter: brightness(1.06); } }
+.button:active { transform: scale(0.98); filter: brightness(0.95); }
+.danger { border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); background: transparent; color: var(--danger); }
+@media (hover: hover) { .danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent); } }
+
+/* --- panels: white, very round, on the light grey ground --- */
+.panel { padding: 1.6rem; border-radius: var(--radius-panel); background: var(--surface); }
+
+/* --- skeletons: grey shapes that pulse where something is still loading (never a spinner) --- */
+@keyframes pulse { 50% { opacity: 0.55; } }
+.skeleton { background: var(--tile); border-radius: var(--radius); animation: pulse 1.4s ease-in-out infinite; }
+.line { display: inline-block; width: 6rem; height: 0.8em; border-radius: 6px; background: var(--tile); animation: pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .skeleton, .line, .rows li::before { animation: none; opacity: 0.7; } }
+
+/* --- rows of pictures: as wide as the page, every picture in its own proportions (--r = width / height) --- */
+.rows { list-style: none; margin: 1.2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--gap); }
+.rows li { position: relative; flex-grow: calc(var(--r) * 100); flex-basis: calc(var(--r) * 13rem); min-width: 0; }
+.rows li::before { content: ''; position: absolute; inset: 0; border-radius: 12px; background: var(--tile); animation: pulse 1.4s ease-in-out infinite; }
+.rows li > * { position: relative; }
+.rows::after { content: ''; flex-grow: 1000000; }
+.rows a { display: block; }
+.rows .ghost { aspect-ratio: var(--r); }
+.rows img { width: 100%; aspect-ratio: var(--r); object-fit: cover; border-radius: 12px; }
+@media (max-width: 40rem) { .rows li { flex-basis: calc(var(--r) * 8rem); } }
+
+/* --- facts: label left, value right, the first lines of both on one baseline --- */
+.facts { display: grid; align-items: baseline; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; margin: 1.6rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: 0.92rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; }
+.facts .pill { min-height: 0; padding: 0.15rem 0.8rem; font-size: inherit; line-height: inherit; }
+
+/* --- inline editing: text that sits exactly where the plain text would, and gets its frame only when touched (the frame hangs outside the text column) --- */
+textarea.edit { display: block; width: calc(100% + 1.2rem); margin: 0 -0.6rem 0.6rem; padding: 0.3rem calc(0.6rem - 1px); border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; resize: none; overflow: hidden; }
+textarea.edit:hover, textarea.edit:focus { border-color: var(--line); background: var(--bg); outline: none; }
+
+/* --- dialog: one style everywhere. The answer that goes on is the big button on top, the way out a quiet one below it --- */
+dialog.confirm { width: min(23rem, calc(100vw - 2rem)); max-width: none; padding: 2rem 1.5rem 1.2rem; border: 0; border-radius: var(--radius-dialog); background: var(--surface); font: inherit; color: inherit; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+dialog.confirm::backdrop { background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+dialog.confirm p { margin: 0 0 1.8rem; font-size: 1.1rem; line-height: 1.4; text-align: center; text-wrap: balance; }
+.dialog-actions { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0.3rem; }
+.dialog-actions button { font: inherit; border-radius: var(--radius-pill); border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; padding: 0.75rem 1.2rem; font-size: 1.05rem; }
+.dialog-actions button[value='ok'] { padding: 1.05rem 1.2rem; font-size: 1.1rem; background: var(--action); border-color: var(--action); color: var(--on-action); font-weight: 650; }
+.dialog-actions button[value='ok']:focus-visible { outline: none; } /* it has the focus when the dialog opens, and is the big amber button anyway */
+.dialog-actions button[value='cancel'] { border-color: transparent; color: var(--muted); font-weight: 500; }
+@media (hover: hover) { .dialog-actions button[value='cancel']:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }

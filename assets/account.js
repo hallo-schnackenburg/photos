@@ -14,6 +14,7 @@ if (nav) {
       if (!me.handle) return nav.replaceChildren(link('Name wählen', `${id}/handle?return=${back}`))
       const out = Object.assign(document.createElement('button'), { textContent: 'Abmelden', type: 'button' })
       out.addEventListener('click', () => fetch(`${id}/logout`, { method: 'POST', credentials: 'include' }).finally(() => location.reload()))
-      nav.replaceChildren(link('Meine Fotos', `${photos}/mein/`), out)
+      const here = location.pathname.startsWith('/mein/')
+      nav.replaceChildren(...(here ? [out] : [link('Meine Fotos', `${photos}/mein/`), out]))
     })
 }

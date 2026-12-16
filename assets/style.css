@@ -1,152 +1,46 @@
-/* Inter (variable, with the optical size axis: large type gets the tighter display cut by itself), SIL Open Font License, see fonts/Inter-LICENSE.txt. */
-@font-face { font-family: 'Inter'; src: url('fonts/inter-opsz.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
-
-/* Tweak here first: everything below uses these variables. */
-:root {
-  --accent: #1d5f8a;
-  --text: #1c1f22;
-  --muted: #5f6870;
-  --line: #dde2e6;
-  --bg: #ffffff;
-  --bg-alt: #f5f6f4;
-  --font-body: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-head: var(--font-body);
-  --wrap: 72rem;
-  --radius: 14px;
-  --surface: #ffffff;
-  --tile: #ececea;
-  --action: #f2ad2b;
-  --on-action: #1d1404;
-  font-optical-sizing: auto;
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; font: 1.0625rem/1.6 var(--font-body); color: var(--text); background: var(--bg); }
-.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 1.25rem; }
-a { color: var(--accent); text-underline-offset: 0.15em; }
-h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0 0.6rem; }
-img { max-width: 100%; height: auto; display: block; }
-.meta { color: var(--muted); font-size: 0.875rem; margin: 0; }
-.meta a { color: inherit; }
-
-.site-header { border-bottom: 1px solid var(--line); }
-.site-header .wrap { padding-top: 0.9rem; padding-bottom: 0.9rem; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-.site-name { font: 600 1.15rem var(--font-head); color: var(--text); text-decoration: none; }
+/* The shared look (tokens and components) lives in the `style` folder and is copied to shared/ by `../style/bin/sync assets/shared`. Only what belongs to this site is here. */
+@import url('shared/tokens.css');
+@import url('shared/components.css');
 
 main { padding-top: 1rem; padding-bottom: 3rem; }
 
 .albums { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 .albums a { display: block; color: inherit; text-decoration: none; }
-.album-name { display: block; font: 600 1.1rem var(--font-head); margin-top: 0.5rem; }
+.albums img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--tile); }
+.album-name { display: block; margin-top: 0.5rem; font: 600 1.1rem var(--font-head); letter-spacing: -0.01em; }
 
-
-
-.account { display: flex; gap: 1rem; align-items: baseline; font-size: 0.95rem; }
-.account button { font: inherit; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
-
-.status { min-height: 1.5rem; margin: 0.4rem 0; color: var(--muted); }
-.status.error { color: #a12a2a; }
-
-/* The page of an upload link: one action, and the pictures. */
-.page-upload h1 { font-size: 2rem; text-align: center; }
-.add { display: inline-flex; align-items: center; justify-content: center; margin-top: 1rem; padding: 0.85rem 1.8rem; border-radius: 10px; background: var(--accent); color: #fff; font-size: 1.05rem; font-weight: 500; cursor: pointer; }
+/* The page of an upload link: one loud thing (the name of the album, large and tight), one action (the amber button), the pictures. */
+.page-upload main { padding-top: 2.4rem; }
+.page-upload #upload { max-width: 34rem; margin: 0 auto; }
+.page-upload h1 { margin: 0 0 1.6rem; font-size: clamp(2.6rem, 12vw, 4.6rem); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
+.page-upload h1 span { display: block; margin-top: 0.25em; font-size: 0.36em; letter-spacing: -0.015em; color: color-mix(in srgb, var(--text) 65%, transparent); }
+.add { display: flex; align-items: center; justify-content: center; gap: 0.6rem; padding: 1rem 1.8rem; border-radius: var(--radius-pill); background: var(--action); color: var(--on-action); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; cursor: pointer; transition: transform 0.12s ease, filter 0.12s ease; -webkit-tap-highlight-color: transparent; }
 .add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.add:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tiles-foot { margin: 1rem 0 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
-.tiles-foot[hidden], .upload-signin[hidden] { display: none; }
+@media (hover: hover) { .add:hover { filter: brightness(1.06); } }
+.add:active { transform: scale(0.98); filter: brightness(0.95); }
+.add:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
 .page-upload .status { min-height: 0; margin: 0.8rem 0 0; }
-.status:empty { display: none; }
-.tiles { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
-.tile { position: relative; aspect-ratio: 1; border-radius: var(--radius); background: #e6e9e8; overflow: hidden; }
-.tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s; }
+.tiles { list-style: none; margin: 1.4rem 0 0; padding: 0; display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+.tile { position: relative; aspect-ratio: 1; border-radius: var(--radius); background: var(--tile); overflow: hidden; }
+.tile img { display: block; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s; animation: settle 0.4s ease-out; }
 .tile.pending { animation: pulse 1.4s ease-in-out infinite; }
 .tile.pending img { opacity: 0.5; }
-@keyframes pulse { 50% { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .tile.pending { animation: none; opacity: 0.7; } }
-.upload-signin { margin: 0.2rem 0 0; font-size: 0.85rem; text-align: center; }
-.upload-signin a { display: inline-block; padding: 0.4rem 0; }
-body.dropping::after { content: ''; position: fixed; inset: 8px; border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; }
-@media (max-width: 40rem) { .add { display: flex; } }
-
-dialog.confirm { border: 0; border-radius: 12px; padding: 1.4rem 1.4rem 1.1rem; max-width: 22rem; font: inherit; color: inherit; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
-dialog.confirm::backdrop { background: rgba(0, 0, 0, 0.35); }
-dialog.confirm p { margin: 0 0 1.2rem; text-align: center; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
-.dialog-actions button { font: inherit; padding: 0.45rem 1rem; border-radius: 8px; border: 1px solid var(--line, #ccc); background: transparent; color: inherit; cursor: pointer; }
-.dialog-actions button[value='ok'] { background: var(--accent); border-color: var(--accent); color: #fff; }
-
-/* The look of the upload page. One loud thing: the name of the album, set large and tight. One colour: the amber of the lanterns, used only for the action.
-   Everything else is quiet: light grey ground, photos without frames, pills for actions. A dark variant (dusk blue) for the evening. */
-.page-upload main { padding-top: 2.4rem; }
-.page-upload h1 { margin: 0 0 1.6rem; font-size: clamp(2.6rem, 12vw, 4.6rem); font-weight: 600; line-height: 1; letter-spacing: -0.02em; text-align: center; overflow-wrap: anywhere; }
-.page-upload .add { gap: 0.6rem; margin-top: 0; padding: 1rem 1.8rem; border-radius: 999px; background: var(--action); color: var(--on-action); font-size: 1.1rem; font-weight: 650; letter-spacing: -0.01em; transition: transform 0.12s ease, filter 0.12s ease; -webkit-tap-highlight-color: transparent; }
-@media (hover: hover) { .page-upload .add:hover { filter: brightness(1.06); } }
-.page-upload .add:active { transform: scale(0.98); filter: brightness(0.95); }
-.page-upload .add:focus-within { outline-color: var(--text); }
-.page-upload .tiles { margin-top: 1.4rem; gap: 6px; }
-.page-upload .tile { background: var(--tile); }
-.page-upload .tile img { animation: settle 0.4s ease-out; }
 @keyframes settle { from { opacity: 0; transform: scale(0.96); } }
-.page-upload .tiles-foot { margin: 1.2rem 0 0; text-align: center; font-size: 0.9rem; }
-.page-upload .upload-signin { margin: 1rem 0 0; text-align: center; }
-.page-upload .upload-signin a { padding: 0.65rem 1.3rem; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: 999px; color: var(--text); text-decoration: none; font-size: 0.95rem; }
-@media (hover: hover) { .page-upload .upload-signin a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .page-upload .tile img { animation: none; } .page-upload .add { transition: none; } }
-dialog.confirm { background: var(--surface, #fff); border-radius: 22px; }
-dialog.confirm::backdrop { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.dialog-actions button { border-radius: 999px; padding: 0.5rem 1.2rem; }
-.dialog-actions button[value='ok'] { background: var(--action, var(--accent)); border-color: var(--action, var(--accent)); color: var(--on-action, #fff); font-weight: 650; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0f131a; --surface: #1a202a; --tile: #232a35; --text: #f1eee8; --muted: #98a0ac; --line: #2a313c; color-scheme: dark; }
-}
+@media (prefers-reduced-motion: reduce) { .tile.pending { animation: none; opacity: 0.7; } .tile img { animation: none; } .add { transition: none; } }
+.tiles-foot { margin: 1.2rem 0 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.tiles-foot[hidden], .upload-signin[hidden] { display: none; }
+.upload-signin { margin: 1rem 0 0; text-align: center; }
+.upload-signin a { display: block; max-width: 22rem; margin: 0 auto; padding: 0.65rem 1.3rem; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: 24px; color: var(--text); font-size: 0.95rem; line-height: 1.35; text-decoration: none; }
+@media (hover: hover) { .upload-signin a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+body.dropping::after { content: ''; position: fixed; inset: 8px; border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; }
 
-/* The column, the headline in two tones, a button over the whole width. */
-.page-upload #upload { max-width: 34rem; margin: 0 auto; }
-.page-upload h1 { line-height: 1.02; }
-.page-upload h1 span { display: block; margin-top: 0.25em; font-size: 0.36em; letter-spacing: -0.015em; color: color-mix(in srgb, var(--text) 38%, transparent); }
-.page-upload .add { display: flex; max-width: none; }
-.page-upload .upload-signin a { display: block; max-width: 22rem; margin: 0 auto; border-radius: 24px; line-height: 1.35; }
-
-/* The dialog: the answer that goes on is the big button, the way out a quiet one below it. */
-.dialog-actions { flex-direction: column-reverse; align-items: stretch; gap: 0.4rem; }
-.dialog-actions button { padding: 0.8rem 1.2rem; font-size: 1.05rem; }
-.dialog-actions button[value='ok'] { padding: 1rem 1.2rem; font-size: 1.1rem; }
-.dialog-actions button[value='cancel'] { border-color: transparent; color: var(--muted); font-weight: 500; }
-@media (hover: hover) { .dialog-actions button[value='cancel']:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
-dialog.confirm { width: min(23rem, calc(100vw - 2rem)); max-width: none; padding: 2rem 1.5rem 1.2rem; }
-dialog.confirm p { margin: 0 0 1.8rem; font-size: 1.1rem; line-height: 1.4; text-wrap: balance; }
-.dialog-actions { gap: 0.3rem; }
-.dialog-actions button[value='ok'] { padding: 1.05rem 1.2rem; }
-.dialog-actions button[value='cancel'] { padding: 0.75rem 1.2rem; }
-
-/* --- the whole site: Inter, white ground, big titles, pills, rows of pictures like a photo stream --- */
-.site-header { border: 0; }
-.site-name { font-weight: 650; letter-spacing: -0.02em; font-size: 1.1rem; }
-.account a, .account button { color: var(--muted); text-decoration: none; }
-.account a:hover, .account button:hover { color: var(--text); }
-.button { display: inline-block; font: inherit; padding: 0.7rem 1.4rem; border-radius: 999px; background: var(--action); color: var(--on-action); font-weight: 650; text-decoration: none; }
-.back { display: inline-flex; align-items: center; padding: 0.4rem 1rem; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 999px; color: var(--text); font-size: 0.9rem; text-decoration: none; }
-@media (hover: hover) { .back:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
-.title { margin: 1.6rem 0 0.3rem; font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
-.subtitle { margin: 0 0 1.4rem; color: var(--muted); }
-.albums img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--tile); }
-.album-name { font-weight: 600; letter-spacing: -0.01em; }
-
-/* Rows as wide as the page, every picture in its own proportions. */
-.rows { list-style: none; margin: 1.2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.rows li { flex-grow: calc(var(--r) * 100); flex-basis: calc(var(--r) * 13rem); min-width: 0; }
-.rows::after { content: ''; flex-grow: 1000000; }
-.rows a { display: block; }
-.rows img { width: 100%; aspect-ratio: var(--r); object-fit: cover; border-radius: 12px; background: var(--tile); }
-@media (max-width: 40rem) { .rows li { flex-basis: calc(var(--r) * 8rem); } }
-
-/* The page of a picture: the picture on a white panel, the details on another, on a light grey ground. */
-@media (prefers-color-scheme: light) { body.page-photo { --bg: #f4f4f2; } }
+/* The page of a picture: the picture on a white panel, the details on another, on the light grey ground. */
+body.page-photo { background: var(--ground); }
+body.page-photo .site-header .wrap { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
 .full { padding: 0; }
-.viewer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 12px; height: calc(100dvh - 4.2rem); min-height: 30rem; padding: 0 12px 12px; }
-.stage { position: relative; min-height: 0; border-radius: 28px; background: var(--surface); }
-.stage img { position: absolute; left: 50%; top: calc(50% + 1.2rem); transform: translate(-50%, -50%); max-width: calc(100% - 2.4rem); max-height: calc(100% - 6.4rem); width: auto; height: auto; border-radius: 14px; }
+.viewer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: var(--edge); height: calc(100dvh - 4.2rem); min-height: 30rem; padding: 0 var(--edge) var(--edge); }
+.stage { position: relative; min-height: 0; border-radius: var(--radius-panel); background: var(--surface); }
+.stage img { position: absolute; left: 50%; top: calc(50% + 1.2rem); transform: translate(-50%, -50%); max-width: calc(100% - 2.4rem); max-height: calc(100% - 6.4rem); width: auto; height: auto; border-radius: var(--radius); }
 .stage .back { position: absolute; top: 1rem; left: 1.2rem; z-index: 1; }
 .step { position: absolute; top: 50%; width: 2.8rem; height: 2.8rem; margin-top: -1.4rem; border-radius: 50%; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2); z-index: 1; }
 .step.prev { left: 1rem; }
@@ -154,22 +48,14 @@ dialog.confirm p { margin: 0 0 1.8rem; font-size: 1.1rem; line-height: 1.4; text
 .step::before { content: ''; position: absolute; top: 50%; left: 50%; width: 0.6rem; height: 0.6rem; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); }
 .step.prev::before { transform: translate(-30%, -50%) rotate(135deg); }
 .step.next::before { transform: translate(-70%, -50%) rotate(-45deg); }
-.side { min-height: 0; overflow: auto; padding: 1.6rem; border-radius: 28px; background: var(--surface); }
+.side { min-height: 0; overflow: auto; padding: 1.6rem; border-radius: var(--radius-panel); background: var(--surface); }
 .side h1 { margin: 0 0 0.6rem; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
 .side .caption { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--text) 80%, transparent); }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; margin: 1.6rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: 0.92rem; }
-.facts dt { color: var(--muted); }
-.facts dd { margin: 0; }
-textarea.edit { display: block; width: 100%; margin: 0 0 0.6rem; padding: 0.3rem 0.6rem; border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; resize: none; overflow: hidden; }
-textarea.edit:hover, textarea.edit:focus { border-color: var(--line); background: var(--bg); outline: none; }
 textarea.edit.title { font: 600 1.5rem/1.25 var(--font-head); letter-spacing: -0.015em; }
-.side textarea.edit { margin-left: -0.6rem; margin-right: -0.6rem; width: calc(100% + 1.2rem); }
 .owner { display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem; margin-top: 1.6rem; }
 .owner[hidden] { display: none; }
-.danger { font: inherit; padding: 0.6rem 1.3rem; border: 1px solid color-mix(in srgb, #a12a2a 45%, transparent); border-radius: 999px; background: transparent; color: #a12a2a; cursor: pointer; }
-@media (hover: hover) { .danger:hover { background: color-mix(in srgb, #a12a2a 8%, transparent); } }
 @media (max-width: 52rem) {
   .viewer { display: block; height: auto; min-height: 0; }
-  .stage { height: 70dvh; margin-bottom: 12px; }
+  .stage { height: 70dvh; margin-bottom: var(--edge); }
   .side { overflow: visible; }
 }

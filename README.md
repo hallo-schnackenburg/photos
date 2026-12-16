@@ -17,7 +17,7 @@ Settings (environment variables):
 | `FILES_BASE_URL` | – (required)                    | public base URL of the object storage, `https://<bucket>.<endpoint host>`; all images come from there |
 | `BASE_URL`       | `https://fotos.schnackenburg.de` | canonical URLs, sitemap |
 | `ME_BASE_URL`   | `https://ich.schnackenburg.de`   | where the profiles of the photographers live (a service of its own); a maker links there only if the person has `profile: true` and a `handle` |
-| `SITE_NAME`      | `Fotos aus Schnackenburg`       | title |
+| `SITE_NAME`      | `Schnackenburg Fotos`            | title |
 | `NOINDEX`        | –                               | `1`: not for search engines; the build workflow sets it for everything but the production data |
 
 What is shown: objects of the type `object:image` whose parent is an album, a folder of objects of the subtype album (`folder:album`). An album may lie anywhere: free-standing (an event with pictures of several people). Everything in an album is public; pictures outside albums (the archive) are not shown. Each picture lies in exactly one album.
@@ -30,7 +30,7 @@ Layout:
 
 - `lib/photos.rb` – loading, albums, URLs, build
 - `templates/` – ERB templates; `layout.html.erb` wraps every page, `_*.html.erb` are partials
-- `assets/style.css` – all styling; variables at the top
+- `assets/style.css` – what belongs to this site; the shared look (`assets/shared/`) is copied from the `style` folder by `../style/bin/sync assets/shared`
 
 ## Hochladen, Anmeldung und „Meine Fotos“
 

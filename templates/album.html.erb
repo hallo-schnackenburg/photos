@@ -1,4 +1,4 @@
 <a class="back" href="/">← Alle Alben</a>
 <h1 class="title"><%= h album.name %></h1>
-<p class="subtitle"><%= photos_count(album.photos.size) %><%= " · #{date_de(album.date)}" unless date_de(album.date).empty? %></p>
+<p class="subtitle"><%= [months_de(album.photos), photos_count(album.photos.size)].reject(&:empty?).join(" · ") %></p>
 <%= render "_grid", photos: album.photos %>

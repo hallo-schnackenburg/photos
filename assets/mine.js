@@ -5,6 +5,7 @@ import { el, worker, whoAmI } from './ui.js'
 const root = document.getElementById('mine')
 const { id: ID, files: FILES, api: API } = root.dataset
 const KEY = 'photos-batch'
+const COUNT = 'photos-mine-count'
 const call = worker(API, ID)
 const back = () => encodeURIComponent(location.href)
 
@@ -20,6 +21,9 @@ function render(pictures, where) {
     const link = where[picture.id] ? el('a', { href: where[picture.id] }, image) : image
     rows.append(el('li', { style: `--r: ${ratio}` }, link))
   }
+  try {
+    localStorage.setItem(COUNT, String(pictures.length))
+  } catch {}
   const count = pictures.length === 1 ? '1 Foto' : `${pictures.length} Fotos`
   root.replaceChildren(el('p', { className: 'subtitle', textContent: count }), rows)
 }
@@ -43,7 +47,18 @@ async function claim() {
   }
 }
 
+/** Empty tiles in place of the pictures while the list is on its way (as many as there were the last time). */
+function skeleton() {
+  let n = 6
+  try {
+    n = Math.min(Number(localStorage.getItem(COUNT)) || 6, 12)
+  } catch {}
+  const ratios = ['1.5', '0.6667', '1.5', '1.0', '1.6667', '1.5']
+  root.replaceChildren(el('p', { className: 'subtitle' }, el('span', { className: 'line' })), el('ul', { className: 'rows' }, ...Array.from({ length: n }, (_, i) => el('li', { style: `--r: ${ratios[i % ratios.length]}` }, el('div', { className: 'ghost' })))))
+}
+
 async function start() {
+  skeleton()
   const me = await whoAmI(ID)
   if (!me) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/?return=${back()}`, textContent: 'Anmelden' }))
   if (!me.handle) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/handle?return=${back()}`, textContent: 'Name wählen' }))

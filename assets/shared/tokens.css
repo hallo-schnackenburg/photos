@@ -1,0 +1,41 @@
+/* Shared design tokens of the Schnackenburg apps. Source of truth: the `style` folder; consumers get a copy through `bin/sync`. Do not edit the copies.
+   Inter (variable, with the optical size axis: large type gets the tighter display cut by itself), SIL Open Font License, see fonts/Inter-LICENSE.txt. */
+@font-face { font-family: 'Inter'; src: url('fonts/inter-opsz.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+
+:root {
+  /* colour */
+  --text: #1c1f22;
+  --muted: #5f6870;
+  --line: #dde2e6;
+  --bg: #ffffff;           /* the ground */
+  --ground: #f4f4f2;       /* the grey ground behind white panels */
+  --surface: #ffffff;      /* panels, dialogs */
+  --tile: #ececea;         /* skeletons and empty picture slots */
+  --accent: #1d5f8a;       /* links */
+  --action: #f2ad2b;       /* the one loud colour: the amber of the lanterns, only for the main action */
+  --on-action: #1d1404;
+  --danger: #a12a2a;
+  /* type */
+  --font-body: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: var(--font-body);
+  /* shape */
+  --radius: 14px;          /* pictures, tiles, inputs */
+  --radius-panel: 28px;    /* white panels */
+  --radius-dialog: 22px;
+  --radius-pill: 999px;    /* buttons, pills, chips */
+  --gap: 6px;              /* between pictures */
+  --edge: 12px;            /* distance of panels to the window */
+  --wrap: 72rem;           /* width of the page column */
+  font-optical-sizing: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f131a; --ground: #0f131a; --surface: #1a202a; --tile: #232a35; --text: #f1eee8; --muted: #98a0ac; --line: #2a313c; --danger: #e07a7a; color-scheme: dark; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 1.0625rem/1.6 var(--font-body); color: var(--text); background: var(--bg); }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 1.25rem; }

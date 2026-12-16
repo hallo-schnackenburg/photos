@@ -50,7 +50,7 @@ module Photos
       @me_base_url = env.fetch("ME_BASE_URL", "https://ich.schnackenburg.de").chomp("/")
       # The sign-in service: its address is where the header sends people to sign in, and where the pages ask who is signed in.
       @id_base_url = env.fetch("ID_BASE_URL", "https://id.schnackenburg.de").chomp("/")
-      @site_name    = env.fetch("SITE_NAME", "Fotos aus Schnackenburg")
+      @site_name    = env.fetch("SITE_NAME", "Schnackenburg Fotos")
       @noindex      = env["NOINDEX"] == "1" # test deployments: not for search engines
     end
   end
@@ -208,13 +208,34 @@ module Photos
       d&.match?(/\A\d{2}\z/) ? "#{d.to_i}. #{month} #{y}" : "#{month} #{y}"
     end
 
+    CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+    # The month of a picture as "2026-12": its date, else the creation time in its id (a ULID).
+    def month_of(photo)
+      date = photo["date"].to_s
+      return date[0, 7] if date.match?(/\A\d{4}-\d{2}/)
+      ms = photo["id"].to_s[0, 10].upcase.each_char.reduce(0) { |sum, c| (i = CROCKFORD.index(c)) ? sum * 32 + i : (return nil) }
+      ms.positive? ? Time.at(ms / 1000).strftime("%Y-%m") : nil
+    end
+
+    # "Dezember 2026", "November, Dezember 2026", "Dezember 2025, Januar 2026".
+    def months_de(photos)
+      keys = photos.filter_map { |p| month_of(p) }.uniq.sort
+      keys.each_with_index.map do |key, i|
+        year, month = key.split("-")
+        keys[i + 1]&.start_with?("#{year}-") ? MONTHS[month.to_i - 1] : "#{MONTHS[month.to_i - 1]} #{year}"
+      end.join(", ")
+    end
+
     def photos_count(n) = n == 1 ? "1 Foto" : "#{n} Fotos"
 
     def absolute(url) = "#{config.base_url}#{url}"
 
     def asset(name)
       path = File.join(ROOT, "assets", name)
-      "/assets/#{name}?v=#{File.mtime(path).to_i}"
+      # style.css imports the shared files: the newest of them counts, so a change there is not served from the cache
+      time = name == "style.css" ? Dir.glob(File.join(ROOT, "assets", "**", "*.css")).map { |f| File.mtime(f).to_i }.max : File.mtime(path).to_i
+      "/assets/#{name}?v=#{time}"
     end
 
     # The line under a picture: the credit as it was written, else the makers.

@@ -1,4 +1,4 @@
-<h1>Fotos aus Schnackenburg</h1>
+<h1>Schnackenburg Fotos</h1>
 <% if data.albums.empty? -%>
 <p>Noch keine Fotos.</p>
 <% else -%>
@@ -8,7 +8,7 @@
     <a href="<%= album.url %>">
       <img src="<%= h data.image_url(album.cover, preview: true) %>" alt="" loading="lazy">
       <span class="album-name"><%= h album.name %></span>
-      <span class="meta"><%= photos_count(album.photos.size) %><%= " · #{date_de(album.date)}" unless date_de(album.date).empty? %></span>
+      <span class="meta"><%= [months_de(album.photos), photos_count(album.photos.size)].reject(&:empty?).join(" · ") %></span>
     </a>
   </li>
 <% end -%>
