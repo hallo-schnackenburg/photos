@@ -8,10 +8,20 @@ require "yaml"
 
 # The photos of Schnackenburg: albums and their pictures, from the data repository. An album is a folder of objects of the subtype album
 # (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
-# A picture is made by its `origin.by`, else by its `owner` if it came in through an upload link, else by the owner of its album (or of the folder the album lies in). A license is optional:
+# A picture is made by its `origin.by`, else by its `owner` if it came in through an upload link. A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
+
+  # Reads NAME=value lines of `.env` in the project folder into ENV (for bin/build and bin/serve). What is set in the environment already stays.
+  def self.load_env_file(path = File.join(ROOT, ".env"))
+    return unless File.file?(path)
+    File.readlines(path, chomp: true).each do |line|
+      name, value = line.strip.sub(/\Aexport\s+/, "").split("=", 2)
+      next if name.nil? || name.start_with?("#") || value.nil?
+      ENV[name] ||= value.strip.sub(/\A(["'])(.*)\1\z/, '\2')
+    end
+  end
 
   MONTHS = %w[Januar Februar März April Mai Juni Juli August September Oktober November Dezember].freeze
 
@@ -91,8 +101,7 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `origin.by`, else the person who uploaded it, else the owner of the album or of
-    # the folder it lies in.
+    # Who made the picture: the people and organizations of `origin.by`, else the person who uploaded it.
     def makers(photo)
       by = Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
       return by if by.any?
@@ -100,18 +109,7 @@ module Photos
       # of another picture may be a lender, and no maker.
       holder = self[photo["owner"]] if photo["owner"] && photo["credit"].to_s.empty? && Array(photo["tags"]).include?("_upload")
       return [holder] if holder
-      owner = owner_of(photo["album"] ? photo["album"].folder : album_of(photo))
-      owner ? [owner] : []
-    end
-
-    # The owner of a folder, or of the nearest folder above it that has one.
-    def owner_of(folder)
-      seen = Set.new
-      while folder && seen.add?(folder["id"])
-        owner = self[folder["owner"]] if folder["owner"]
-        return owner if owner
-        folder = self[folder["parent"]]
-      end
+      []
     end
 
     # The address of the public profile of a maker, if the person has one (and agreed to it).

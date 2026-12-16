@@ -1,12 +1,17 @@
 // The page of an upload link: anybody who has the link adds pictures to the album, without an account. The link is /hochladen/#<token>;
 // the token stays in the fragment, so it never goes to a server by itself. Talks to /api/photos/album/* (the Worker) and to the bucket.
 const root = document.getElementById('upload')
-const { id: ID, api: API } = root.dataset
+const { id: ID, api: API, files: FILES } = root.dataset
 const MAX_BYTES = 40 * 1024 * 1024
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const BATCH = 20
+// The pictures are entered in groups while the upload runs, so a broken connection loses only the last few.
+const FLUSH = 5
+const RETRIES = 3
 const TOKEN = decodeURIComponent(location.hash.slice(1))
 const KEY = 'photos-batch'
+// How many pictures this browser had the last time: so the page can hold the room for them while it loads.
+const COUNT = 'photos-count'
 
 const el = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props)
@@ -25,6 +30,16 @@ function batch() {
     return value
   } catch {
     return (window.__batch ||= [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join(''))
+  }
+}
+
+/** The secret of this browser if it uploaded before (it is not made just to ask). */
+function knownBatch() {
+  try {
+    const value = localStorage.getItem(KEY)
+    return /^[0-9a-f]{32}$/.test(value || '') ? value : undefined
+  } catch {
+    return window.__batch
   }
 }
 
@@ -50,16 +65,20 @@ async function scaled(bitmap, longest) {
   return { blob, width, height }
 }
 
+/** The type of a file: as the browser says, else by its name (some phones give no type). */
+const typeOf = (file) => (TYPES[file.type] ? file.type : { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[file.name.split('.').pop().toLowerCase()] || file.type)
+
 async function prepare(file) {
-  const ext = TYPES[file.type]
+  const mime = typeOf(file)
+  const ext = TYPES[mime]
   if (!ext) throw new Error(`„${file.name}“: nur JPEG, PNG und WebP.`)
   if (file.size > MAX_BYTES) throw new Error(`„${file.name}“ ist größer als 40 MB.`)
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new Error(`„${file.name}“ lässt sich nicht lesen.`)
   })
   const sha = await sha256(file)
-  const entry = { original_name: file.name, sha256: sha, mime: file.type, bytes: file.size, width: bitmap.width, height: bitmap.height, variants: [] }
-  const uploads = [{ path: `${dir(sha)}/original.${ext}`, blob: file, mime: file.type }]
+  const entry = { original_name: file.name, sha256: sha, mime, bytes: file.size, width: bitmap.width, height: bitmap.height, variants: [] }
+  const uploads = [{ path: `${dir(sha)}/original.${ext}`, blob: file, mime }]
   const longest = Math.max(bitmap.width, bitmap.height)
   for (const [kind, size] of [['preview', 400], ['web', 2000]]) {
     if (longest <= size) continue
@@ -69,17 +88,57 @@ async function prepare(file) {
     uploads.push({ path: `${dir(sha)}/${kind}-${size}.${hash.slice(0, 12)}.jpg`, blob: small.blob, mime: 'image/jpeg' })
   }
   bitmap.close?.()
-  return { entry, uploads }
+  // What is shown below once the picture is up: the small version, else the picture itself.
+  const thumb = (uploads.find((u) => u.path.includes('/preview-')) ?? uploads[0]).blob
+  return { entry, uploads, thumb }
+}
+
+/** A step that fails on a weak connection is tried again, a little later each time. */
+async function retrying(step) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step()
+    } catch (error) {
+      if (attempt >= RETRIES || (error.status && error.status < 500)) throw error
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
+    }
+  }
 }
 
 async function store({ uploads }) {
-  const plan = await api('/photos/album/files', { files: uploads.map((u) => ({ path: u.path, mime: u.mime, bytes: u.blob.size })) })
+  const plan = await retrying(() => api('/photos/album/files', { files: uploads.map((u) => ({ path: u.path, mime: u.mime, bytes: u.blob.size })) }))
   for (const [i, answer] of plan.files.entries()) {
     if (answer.conflict) throw new Error('Eine Datei ist im Speicher anders vorhanden.')
     if (answer.exists) continue
-    const put = await fetch(answer.url, { method: 'PUT', headers: answer.headers, body: uploads[i].blob })
-    if (!put.ok) throw new Error('Hochladen fehlgeschlagen.')
+    await retrying(async () => {
+      const put = await fetch(answer.url, { method: 'PUT', headers: answer.headers, body: uploads[i].blob })
+      if (!put.ok) throw Object.assign(new Error('Hochladen fehlgeschlagen.'), { status: put.status })
+    })
   }
+}
+
+/** Asks whether the person has the rights; resolves to true on "Ok". */
+function confirmRights() {
+  return new Promise((resolve) => {
+    const ok = el('button', { type: 'submit', value: 'ok', textContent: 'Ja, genau', autofocus: true })
+    const cancel = el('button', { type: 'submit', value: 'cancel', textContent: 'Nein' })
+    const form = el('form', { method: 'dialog' }, el('p', { textContent: 'Du hast die Rechte an den Fotos und stimmst der Veröffentlichung zu?' }), el('div', { className: 'dialog-actions' }, cancel, ok))
+    const dialog = el('dialog', { className: 'confirm' }, form)
+    dialog.addEventListener('close', () => {
+      resolve(dialog.returnValue === 'ok')
+      dialog.remove()
+    })
+    document.body.append(dialog)
+    dialog.showModal()
+    ok.focus()
+  })
+}
+
+/** Pictures go up only after the person has confirmed. */
+async function chosen(files) {
+  const list = [...files]
+  if (list.length === 0) return
+  if (await confirmRights()) await upload(list)
 }
 
 // --- the page ---
@@ -88,34 +147,112 @@ const say = (text, error = false) => {
   status.textContent = text
   status.classList.toggle('error', error)
 }
+// What was there before this visit, and what went up during it.
+let earlier = 0
 let done = 0
-const total = el('p', { className: 'upload-count' })
-const next = el('p', { className: 'upload-next' })
+let canSignIn = false
+let loaded = false
+// The months (YYYY-MM) in which the pictures of this browser went up.
+const months = new Set()
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+/** The month of a picture: ids are ULIDs, their first ten characters are the creation time. */
+const monthOf = (id) => {
+  const ms = [...String(id).slice(0, 10).toUpperCase()].reduce((sum, c) => sum * 32 + CROCKFORD.indexOf(c), 0)
+  const date = new Date(ms)
+  return Number.isFinite(ms) && ms > 0 ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : undefined
+}
+/** "Dezember 2026", "November, Dezember 2026", "Dezember 2025, Januar 2026". */
+function monthsText() {
+  const keys = [...months].sort()
+  return keys
+    .map((key, i) => {
+      const [year, month] = key.split('-')
+      return keys[i + 1]?.startsWith(`${year}-`) ? MONTHS[Number(month) - 1] : `${MONTHS[Number(month) - 1]} ${year}`
+    })
+    .join(', ')
+}
+const foot = el('p', { className: 'tiles-foot', hidden: true })
+const grid = el('ul', { className: 'tiles' })
+const signin = el('p', { className: 'upload-signin', hidden: true })
+const remember = (n) => {
+  try {
+    localStorage.setItem(COUNT, String(n))
+  } catch {}
+}
+const expected = () => {
+  try {
+    return Math.min(Number(localStorage.getItem(COUNT)) || 0, 12)
+  } catch {
+    return 0
+  }
+}
+const refresh = () => {
+  const n = earlier + done
+  if (loaded) remember(n)
+  foot.hidden = n === 0
+  foot.textContent = [n === 1 ? '1 Foto' : `${n} Fotos`, monthsText()].filter(Boolean).join(' · ')
+  signin.hidden = n === 0 || !canSignIn
+}
 
+/** The ULID-less case: pictures that went up now belong to the current month. */
+const newest = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** Keeps the screen on while pictures go up: a phone that falls asleep stops the upload. */
+async function keepAwake() {
+  try {
+    return await navigator.wakeLock?.request('screen')
+  } catch {
+    return undefined
+  }
+}
+const leaving = (event) => event.preventDefault()
+
+/** Each picture is a tile: dimmed with a thin ring while it goes up, plain when it is entered. */
 async function upload(files) {
   const queue = [...files]
   if (queue.length === 0) return
   const made = []
   const failed = []
-  for (const [i, file] of queue.entries()) {
-    say(`${i + 1} von ${queue.length}`)
+  const lock = await keepAwake()
+  window.addEventListener('beforeunload', leaving)
+  say('')
+  const flush = async () => {
+    while (made.length > 0) {
+      const group = made.splice(0, BATCH)
+      try {
+        await retrying(() => api('/photos/album/pictures', { batch: batch(), pictures: group.map(({ file }) => ({ file })) }))
+        done += group.length
+        months.add(newest())
+        for (const { tile } of group) tile.classList.remove('pending')
+        refresh()
+      } catch (error) {
+        failed.push(error.message)
+        for (const { tile } of group) tile.remove()
+      }
+    }
+  }
+  for (const file of queue) {
+    const tile = el('li', { className: 'tile pending' })
+    grid.prepend(tile)
     try {
       const prepared = await prepare(file)
+      const url = URL.createObjectURL(prepared.thumb)
+      tile.append(el('img', { src: url, alt: '', onload: () => URL.revokeObjectURL(url) }))
       await store(prepared)
-      made.push({ file: prepared.entry })
+      made.push({ file: prepared.entry, tile })
     } catch (error) {
       failed.push(error.message)
+      tile.remove()
     }
+    if (made.length >= FLUSH) await flush()
   }
-  try {
-    for (let i = 0; i < made.length; i += BATCH) {
-      await api('/photos/album/pictures', { batch: batch(), pictures: made.slice(i, i + BATCH) })
-      done += Math.min(BATCH, made.length - i)
-    }
-  } catch (error) {
-    failed.push(error.message)
-  }
-  total.textContent = done > 0 ? (done === 1 ? '1 Foto hochgeladen.' : `${done} Fotos hochgeladen.`) : ''
+  await flush()
+  window.removeEventListener('beforeunload', leaving)
+  await lock?.release().catch(() => {})
   say(failed.join(' '), failed.length > 0)
 }
 
@@ -130,27 +267,50 @@ async function start() {
   try {
     album = (await api('/photos/album/info', {})).album
   } catch (error) {
-    return root.replaceChildren(el('p', { className: 'status error', textContent: error.status === 404 ? 'Der Link gilt nicht mehr.' : error.message }))
+    return root.replaceChildren(el('p', { className: 'status error', textContent: error.message }))
   }
   document.title = `${album.name} · Fotos hochladen`
   const input = el('input', { type: 'file', accept: Object.keys(TYPES).join(','), multiple: true })
-  const drop = el('label', { className: 'drop', textContent: 'Fotos hierher ziehen oder wählen' }, input)
-  input.addEventListener('change', () => upload(input.files).finally(() => (input.value = '')))
-  for (const type of ['dragover', 'dragenter']) drop.addEventListener(type, (event) => (event.preventDefault(), drop.classList.add('over')))
-  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('over'))
-  drop.addEventListener('drop', (event) => {
+  input.addEventListener('change', () => chosen(input.files).finally(() => (input.value = '')))
+  // The whole page takes pictures that are dropped on it; there is no box to aim at.
+  const hasFiles = (event) => [...(event.dataTransfer?.types ?? [])].includes('Files')
+  document.addEventListener('dragover', (event) => {
+    if (!hasFiles(event)) return
     event.preventDefault()
-    upload(event.dataTransfer.files)
+    document.body.classList.add('dropping')
+  })
+  document.addEventListener('dragleave', (event) => {
+    if (!event.relatedTarget) document.body.classList.remove('dropping')
+  })
+  document.addEventListener('drop', (event) => {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    document.body.classList.remove('dropping')
+    chosen(event.dataTransfer.files)
   })
   root.replaceChildren(
-    el('h1', { textContent: album.name }),
-    el('p', { className: 'upload-note', textContent: 'Mit dem Hochladen bestätigst du, dass du die Rechte an den Fotos hast und der Veröffentlichung zustimmst.' }),
-    drop,
+    el('h1', {}, album.name, el('span', { textContent: 'Schnackenburg' })),
+    el('label', { className: 'add' }, 'Fotos hinzufügen', input),
     status,
-    total,
-    next,
+    grid,
+    foot,
+    signin,
   )
-  if (!(await signedIn())) next.append(el('a', { href: `${ID}/?return=${encodeURIComponent(`${location.origin}/mein/`)}`, textContent: 'Als Meine Fotos speichern' }))
+  // Until the earlier pictures are known, empty tiles hold their room (as many as there were last time).
+  const waiting = Array.from({ length: expected() || (knownBatch() ? 3 : 0) }, () => el('li', { className: 'tile pending' }))
+  grid.append(...waiting)
+  const before = await api('/photos/album/mine', { batch: knownBatch() }).then((r) => r.pictures).catch(() => [])
+  for (const tile of waiting) tile.remove()
+  for (const picture of before) {
+    const month = monthOf(picture.id)
+    if (month) months.add(month)
+  }
+  for (const picture of before) if (picture.preview) grid.append(el('li', { className: 'tile' }, el('img', { src: `${FILES}/${picture.preview}`, alt: '', loading: 'lazy' })))
+  earlier = before.length
+  loaded = true
+  canSignIn = !(await signedIn())
+  signin.append(el('a', { href: `${ID}/?return=${encodeURIComponent(`${location.origin}/mein/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
+  refresh()
 }
 
 start()

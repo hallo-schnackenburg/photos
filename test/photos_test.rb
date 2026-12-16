@@ -64,14 +64,6 @@ class PhotosTest < Minitest::Test
     assert build.key?("zweiter/index.html")
   end
 
-  def test_the_owner_of_the_album_or_of_the_folder_above_it_made_the_pictures
-    write("folders", PERSONAL, "type" => "folder:personal", "of" => "object", "name" => "Anna", "owner" => ANNA)
-    write("folders", COLLECTION, "type" => "folder:album", "of" => "object", "name" => "Im persönlichen Ordner", "parent" => PERSONAL)
-    photo("01dddddddddddddddddddddd01", "parent" => COLLECTION)
-    page = build.find { |k, _| k.start_with?("im-persoenlichen-ordner/bild-") }&.last
-    assert_includes page, 'href="https://ich.schnackenburg.de/anna/"'
-  end
-
   def test_album_and_photo_pages
     photo("01dddddddddddddddddddddd01", "caption" => "Die Lichter", "date" => "2026-11-28", "tags" => %w[fest _intern])
     files = build

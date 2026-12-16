@@ -71,18 +71,26 @@ function card(picture) {
   remove.addEventListener('click', async () => {
     if (!timer) {
       remove.textContent = 'Ja, löschen'
+      remove.classList.add('confirm')
       timer = setTimeout(() => {
         remove.textContent = 'Löschen'
+        remove.classList.remove('confirm')
         timer = undefined
       }, 4000)
       return
     }
     clearTimeout(timer)
+    // The card goes at once; the removal takes a moment on the server. If it fails, the card comes back.
+    const at = state.pictures.findIndex((p) => p.id === picture.id)
+    state.pictures = state.pictures.filter((p) => p.id !== picture.id)
+    render()
     try {
       await api('DELETE', `/photos/pictures/${picture.id}`)
-      state.pictures = state.pictures.filter((p) => p.id !== picture.id)
-      render()
     } catch (error) {
+      // 404: the picture is gone already, which is what was asked for
+      if (error.status === 404) return
+      state.pictures.splice(Math.min(at, state.pictures.length), 0, picture)
+      render()
       say(error.message, true)
     }
   })
@@ -106,14 +114,16 @@ async function claim() {
   try {
     batch = localStorage.getItem(KEY)
   } catch {
-    return
+    return []
   }
-  if (!batch) return
+  if (!batch) return []
   try {
-    await api('POST', '/photos/claim', { batch })
+    const { pictures } = await api('POST', '/photos/claim', { batch })
     localStorage.removeItem(KEY)
+    return pictures || []
   } catch {
     // the pictures stay claimable
+    return []
   }
 }
 
@@ -122,8 +132,10 @@ async function start() {
   if (!me) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/?return=${back()}`, textContent: 'Anmelden' }))
   if (!me.handle) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/handle?return=${back()}`, textContent: 'Name wählen' }))
   try {
-    await claim()
+    const taken = await claim()
     state = await api('GET', '/photos/mine')
+    // what was just taken over may not be listed yet: it is added here
+    state.pictures = [...taken.filter((p) => !state.pictures.some((q) => q.id === p.id)), ...state.pictures]
     render()
   } catch (error) {
     root.replaceChildren(el('p', { className: 'status error', textContent: error.message }))

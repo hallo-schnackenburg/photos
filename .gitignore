@@ -1,5 +1,6 @@
 _site/
 _site.tmp/
+.env
 .tmp/
 .bundle/
 tmp/

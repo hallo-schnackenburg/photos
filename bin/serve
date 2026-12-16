@@ -4,7 +4,11 @@
 require "bundler/setup"
 require "rbconfig"
 require "webrick"
+require "net/http"
+require "json"
 require_relative "../lib/photos"
+
+Photos.load_env_file
 
 
 config = Photos::Config.new
@@ -31,12 +35,44 @@ Thread.new do
   end
 end
 
+# A browser closing a connection it kept open is no error worth a stack trace.
+class QuietLog < WEBrick::Log
+  def log(level, data)
+    super unless data.to_s.match?(/ECONNRESET|EPIPE/)
+  end
+end
+
+# WEBrick answers GET, POST and PUT of a handler; the pictures are changed with PATCH and DELETE.
+WEBrick::HTTPServlet::ProcHandler.class_eval do
+  alias_method :do_PATCH, :do_GET
+  alias_method :do_DELETE, :do_GET
+end
+
 server = WEBrick::HTTPServer.new(
   Port: port,
   BindAddress: "127.0.0.1",
   AccessLog: [],
-  Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN)
+  Logger: QuietLog.new($stderr, WEBrick::Log::WARN)
 )
+
+# What the Pages Function does in Cloudflare: /api goes to the Worker of the editor (npm run local:worker in editor/worker), on the same address.
+api = URI(ENV.fetch("API_URL", "http://localhost:8788"))
+server.mount_proc("/api") do |req, res|
+  uri = URI("#{api}#{req.unparsed_uri}")
+  upstream = Net::HTTP.const_get(req.request_method.capitalize).new(uri)
+  %w[cookie content-type origin].each { |name| upstream[name] = req[name] if req[name] }
+  upstream.body = req.body if req.body
+  answer = Net::HTTP.start(uri.host, uri.port) { |http| http.request(upstream) }
+  res.status = answer.code.to_i
+  res.body = answer.body.to_s
+  %w[content-type].each { |name| res[name] = answer[name] if answer[name] }
+  answer.get_fields("set-cookie")&.each { |cookie| res.cookies << WEBrick::Cookie.parse_set_cookie(cookie) }
+  res["Cache-Control"] = "no-store"
+rescue SystemCallError
+  res.status = 502
+  res.content_type = "application/json"
+  res.body = JSON.generate(error: "Der Worker ist nicht erreichbar (npm run local:worker in editor/worker).")
+end
 
 server.mount_proc("/") do |req, res|
   path = File.join(config.out_dir, req.path)
