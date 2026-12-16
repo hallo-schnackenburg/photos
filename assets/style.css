@@ -40,22 +40,27 @@ body.page-photo .site-header .wrap { max-width: none; padding-left: var(--edge);
 .full { padding: 0; }
 .viewer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: var(--edge); height: calc(100dvh - 4.2rem); min-height: 30rem; padding: 0 var(--edge) var(--edge); }
 .stage { position: relative; min-height: 0; border-radius: var(--radius-panel); background: var(--surface); }
-.stage img { position: absolute; left: 50%; top: calc(50% + 1.2rem); transform: translate(-50%, -50%); max-width: calc(100% - 2.4rem); max-height: calc(100% - 6.4rem); width: auto; height: auto; border-radius: var(--radius); }
 .stage .back { position: absolute; top: 1rem; left: 1.2rem; z-index: 1; }
-.step { position: absolute; top: 50%; width: 2.8rem; height: 2.8rem; margin-top: -1.4rem; border-radius: 50%; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2); z-index: 1; }
-.step.prev { left: 1rem; }
-.step.next { right: 1rem; }
+/* The picture, as large as the panel allows, below the back link; the steps lie on it at half its height. */
+.frame { position: absolute; inset: 3.4rem 1.2rem 1.2rem; display: grid; place-items: center; }
+.frame img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: var(--radius); }
+.step { position: absolute; top: 50%; width: 2.6rem; height: 2.6rem; margin-top: -1.3rem; border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); z-index: 1; }
+.step.prev { left: 0.7rem; }
+.step.next { right: 0.7rem; }
 .step::before { content: ''; position: absolute; top: 50%; left: 50%; width: 0.6rem; height: 0.6rem; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); }
 .step.prev::before { transform: translate(-30%, -50%) rotate(135deg); }
 .step.next::before { transform: translate(-70%, -50%) rotate(-45deg); }
 .side { min-height: 0; overflow: auto; padding: 1.6rem; border-radius: var(--radius-panel); background: var(--surface); }
 .side h1 { margin: 0 0 0.6rem; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
-.side .caption { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--text) 80%, transparent); }
+.side p.caption { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--text) 80%, transparent); }
 textarea.edit.title { font: 600 1.5rem/1.25 var(--font-head); letter-spacing: -0.015em; }
-.owner { display: flex; flex-direction: column; align-items: flex-start; gap: 0.8rem; margin-top: 1.6rem; }
+.owner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 1.6rem; }
+.owner .status { flex-basis: 100%; margin: 0; }
 .owner[hidden] { display: none; }
 @media (max-width: 52rem) {
   .viewer { display: block; height: auto; min-height: 0; }
-  .stage { height: 70dvh; margin-bottom: var(--edge); }
+  .stage { padding: 3.4rem 1.2rem 1.2rem; margin-bottom: var(--edge); }
+  .frame { position: relative; inset: auto; display: block; }
+  .frame img { display: block; margin: 0 auto; max-height: 70dvh; }
   .side { overflow: visible; }
 }

@@ -23,9 +23,11 @@ h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0
 
 /* --- pills: outline pills lead somewhere (back, album, person); the amber button is the one action of a page --- */
 /* Two sizes only: regular (2.4rem: pill, back, button, danger) and large (.button.block, the dialog's yes). The chip inside facts is text-sized. */
-.pill, .back, .button, .danger { display: inline-flex; align-items: center; justify-content: center; min-height: 2.4rem; padding: 0 1.1rem; border-radius: var(--radius-pill); font: 400 0.95rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; }
-.pill, .back { border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); background: none; color: var(--text); }
-@media (hover: hover) { a.pill:hover, .back:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
+.pill, .button, .danger { display: inline-flex; align-items: center; justify-content: center; min-height: 2.4rem; padding: 0 1.1rem; border-radius: var(--radius-pill); font: 400 0.95rem/1.2 var(--font-body); text-decoration: none; cursor: pointer; }
+.pill { border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); background: none; color: var(--text); }
+@media (hover: hover) { a.pill:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } .back:hover { color: var(--text); text-decoration: underline; } }
+/* back: a plain link in the left edge of the content, no frame */
+.back { display: inline-flex; align-items: center; min-height: 2.4rem; color: var(--muted); font: 400 0.95rem/1.2 var(--font-body); text-decoration: none; }
 .button { border: 0; background: var(--action); color: var(--on-action); font-weight: 650; transition: transform 0.12s ease, filter 0.12s ease; }
 .button.block { display: flex; width: 100%; min-height: 3.4rem; font-size: 1.1rem; letter-spacing: -0.01em; }
 @media (hover: hover) { .button:hover { filter: brightness(1.06); } }
@@ -54,14 +56,15 @@ h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0
 @media (max-width: 40rem) { .rows li { flex-basis: calc(var(--r) * 8rem); } }
 
 /* --- facts: label left, value right, the first lines of both on one baseline --- */
-.facts { display: grid; align-items: baseline; grid-template-columns: max-content 1fr; gap: 0.35rem 1.2rem; margin: 1.6rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: 0.92rem; }
+.facts { display: grid; align-items: baseline; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1.2rem; margin: 1.6rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--line); font-size: 0.92rem; }
 .facts dt { color: var(--muted); }
 .facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; }
 .facts .pill { min-height: 0; padding: 0.15rem 0.8rem; font-size: inherit; line-height: inherit; }
 
 /* --- inline editing: text that sits exactly where the plain text would, and gets its frame only when touched (the frame hangs outside the text column) --- */
 textarea.edit { display: block; width: calc(100% + 1.2rem); margin: 0 -0.6rem 0.6rem; padding: 0.3rem calc(0.6rem - 1px); border: 1px solid transparent; border-radius: 10px; background: transparent; color: inherit; font: inherit; resize: none; overflow: hidden; }
-textarea.edit:hover, textarea.edit:focus { border-color: var(--line); background: var(--bg); outline: none; }
+textarea.edit:hover, textarea.edit:focus, .editing textarea.edit { border-color: var(--line); background: var(--bg); outline: none; }
+select.edit { width: 100%; max-width: 100%; box-sizing: border-box; min-height: 2.4rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; }
 
 /* --- dialog: one style everywhere. The answer that goes on is the big button on top, the way out a quiet one below it --- */
 dialog.confirm { width: min(23rem, calc(100vw - 2rem)); max-width: none; padding: 2rem 1.5rem 1.2rem; border: 0; border-radius: var(--radius-dialog); background: var(--surface); font: inherit; color: inherit; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
@@ -73,3 +76,25 @@ dialog.confirm p { margin: 0 0 1.8rem; font-size: 1.1rem; line-height: 1.4; text
 .dialog-actions button[value='ok']:focus-visible { outline: none; } /* it has the focus when the dialog opens, and is the big amber button anyway */
 .dialog-actions button[value='cancel'] { border-color: transparent; color: var(--muted); font-weight: 500; }
 @media (hover: hover) { .dialog-actions button[value='cancel']:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+
+/* --- waiting for an answer: the control is greyed out and does not react --- */
+:where(button, select, textarea):disabled { opacity: 0.5; cursor: progress; pointer-events: none; }
+@keyframes wait { 50% { opacity: 0.2; } }
+button[aria-busy='true']:disabled { animation: wait 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { button[aria-busy='true']:disabled { animation: none; } }
+
+/* --- text field of a form: the large size, like .button.block --- */
+input.field { display: block; width: 100%; min-height: 3.4rem; padding: 0 1.4rem; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: var(--radius-pill); background: var(--bg); color: inherit; font: inherit; font-size: 1.05rem; }
+input.field::placeholder { color: var(--muted); }
+input.field:focus { outline: none; border-color: var(--text); }
+
+/* --- a code of single digits: one box each, same height as .field --- */
+/* --- tabs: pills of which one is on; the state is held by radio inputs (hidden, still reachable by keyboard), so no script is needed. The panels share one cell, so the height does not change --- */
+.tabs { display: grid; grid-template-columns: auto auto auto 1fr; gap: 0 0.5rem; align-items: start; }
+.tabs > input { position: absolute; opacity: 0; pointer-events: none; }
+.tabs > input:checked + label { border-color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.tabs > input:focus-visible + label { outline: 2px solid var(--text); outline-offset: 2px; }
+.tabs > .way { grid-column: 1 / -1; grid-row: 2; margin-top: 1.2rem; visibility: hidden; }
+.digits { display: flex; gap: 0.4rem; }
+.digits input { flex: 1; width: 0; min-width: 0; min-height: 3.4rem; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: var(--radius); background: var(--bg); color: inherit; font: inherit; font-size: 1.4rem; text-align: center; }
+.digits input:focus { outline: none; border-color: var(--text); }

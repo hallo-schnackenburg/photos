@@ -163,9 +163,10 @@ module Photos
       @albums.each do |album|
         taken = Set.new
         album.photos.each do |photo|
+          # The end of the id stays in the address, so that the old address of a renamed picture can be found again (assets/moved.js).
           slug = Slug.call(photo["title"])
-          slug = photo["id"] if slug.empty?
-          slug = "#{slug}-#{photo["id"][-6..]}" if taken.include?(slug)
+          slug = slug.empty? ? photo["id"] : "#{slug}-#{photo["id"][-6..]}"
+          slug = "#{slug}-#{taken.size}" if taken.include?(slug)
           taken << slug
           photo["album"] = album
           photo["url"]   = "/#{album.slug}/#{slug}/"
@@ -247,6 +248,9 @@ module Photos
     def license_label(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 0) || photo["license"]
 
     def license_url(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 1)
+
+    # The licenses as the page script needs them: [key, label, url].
+    def licenses_json = JSON.generate(LICENSES.map { |key, (label, url)| [key, label, url] })
   end
 
   class Builder

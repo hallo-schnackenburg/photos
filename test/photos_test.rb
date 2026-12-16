@@ -148,6 +148,12 @@ class PhotosTest < Minitest::Test
     assert_equal 2, page.scan('<li style="--r:').size
   end
 
+  def test_a_picture_without_a_description_has_a_hidden_one_for_the_owner_view
+    photo("01dddddddddddddddddddddd01")
+    page = build.values.find { |text| text.include?('data-photo="01dddddddddddddddddddddd01"') }
+    assert_includes page, '<p class="caption" data-field="caption" hidden></p>'
+  end
+
   def test_a_picture_page_has_the_viewer_with_the_details_in_the_sidebar
     photo("01dddddddddddddddddddddd01", "caption" => "Am Hafen")
     photo("01dddddddddddddddddddddd02")
@@ -157,7 +163,32 @@ class PhotosTest < Minitest::Test
     assert_includes page, '<p class="caption" data-field="caption">Am Hafen</p>'
     assert_includes page, 'class="side"'
     assert_includes page, 'class="owner" hidden'
+    assert_includes page, 'data-act="edit"'
+    assert_includes page, 'data-field="license"'
+    assert_includes page, 'photo-early.js'
+    assert_includes page, '&quot;cc_by&quot;,&quot;CC BY 4.0&quot;'
   end
+
+def test_the_address_of_a_picture_ends_with_the_end_of_its_id_so_that_it_can_be_found_after_a_rename
+  photo("01dddddddddddddddddddddd01", "title" => "Bierstand mit Otto")
+  files = build
+  index = JSON.parse(files["photos.json"])
+  assert_equal "/lichterfest-2026/bierstand-mit-otto-dddd01/", index["01dddddddddddddddddddddd01"]
+  assert files.key?("lichterfest-2026/bierstand-mit-otto-dddd01/index.html")
+end
+
+def test_a_picture_with_equal_title_and_equal_id_end_still_gets_its_own_address
+  photo("01dddddddddddddddddddddd01", "title" => "Bier")
+  photo("01eeeeeeeeeeeeeeeeeeeeee01", "title" => "Bier")
+  index = JSON.parse(build["photos.json"])
+  assert_equal 2, index.values.uniq.size
+end
+
+def test_the_page_for_missing_addresses_looks_for_a_renamed_picture
+  files = build
+  assert_includes files["404.html"], "data-missing"
+  assert_match(%r{<script type="module" src="/assets/moved\.js\?v=\d+"></script>}, files["404.html"])
+end
 
   def test_the_site_lists_where_each_picture_page_is_for_the_page_of_a_person
     photo("01dddddddddddddddddddddd01")

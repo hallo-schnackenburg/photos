@@ -6,6 +6,7 @@ require "rbconfig"
 require "webrick"
 require "net/http"
 require "json"
+require "open3"
 require_relative "../lib/photos"
 
 Photos.load_env_file
@@ -21,6 +22,25 @@ watch  = [
 
 rebuild = -> { system(RbConfig.ruby, build) || warn("Build failed, still serving the last good version.") }
 signature = -> { Dir[*watch].filter_map { |f| [f, File.mtime(f).to_f] if File.file?(f) }.hash }
+
+# Keeps the local data repository up to date: pulls it every PULL_INTERVAL seconds (0 = never, default 30); the polling below then rebuilds.
+# Only fast-forwards, so local commits or changes are never touched; every failed pull is reported.
+pull_interval = Integer(ENV.fetch("PULL_INTERVAL", 30))
+if pull_interval.positive? && File.directory?(File.join(config.data_dir, ".git"))
+  Thread.new do
+    failed = false
+    loop do
+      output, status = Open3.capture2e("git", "-C", config.data_dir, "pull", "--ff-only", "--quiet")
+      if status.success?
+        warn("git pull in #{config.data_dir} works again.") if failed
+      else
+        warn("!! git pull in #{config.data_dir} FAILED, the data is not up to date: #{output.strip.lines.first(3).join(" ").strip}")
+      end
+      failed = !status.success?
+      sleep pull_interval
+    end
+  end
+end
 
 rebuild.call
 
@@ -50,10 +70,19 @@ end
 
 server = WEBrick::HTTPServer.new(
   Port: port,
-  BindAddress: "127.0.0.1",
+  BindAddress: "0.0.0.0",
   AccessLog: [],
   Logger: QuietLog.new($stderr, WEBrick::Log::WARN)
 )
+
+# Reached by the name or address of this machine (a phone in the same network), the pages must not point to localhost: that is the phone itself.
+# The built pages name the sign-in service and the return address as localhost; here they are made to name this machine.
+LOCAL_NAMES = %w[localhost 127.0.0.1 ::1].freeze
+for_machine = lambda do |req, html|
+  host = req.host.to_s
+  next html if host.empty? || LOCAL_NAMES.include?(host)
+  html.gsub("http://localhost:", "http://#{host}:").gsub("http%3A%2F%2Flocalhost%3A", "http%3A%2F%2F#{host}%3A")
+end
 
 # What the Pages Function does in Cloudflare: /api goes to the Worker of the editor (npm run local:worker in editor/worker), on the same address.
 api = URI(ENV.fetch("API_URL", "http://localhost:8788"))
@@ -61,6 +90,8 @@ server.mount_proc("/api") do |req, res|
   uri = URI("#{api}#{req.unparsed_uri}")
   upstream = Net::HTTP.const_get(req.request_method.capitalize).new(uri)
   %w[cookie content-type origin].each { |name| upstream[name] = req[name] if req[name] }
+  # The Worker knows this site as localhost; a call from the same machine by its address is the same site.
+  upstream["origin"] = "http://localhost:#{port}" if req["origin"] && !LOCAL_NAMES.include?(req.host.to_s)
   upstream.body = req.body if req.body
   answer = Net::HTTP.start(uri.host, uri.port) { |http| http.request(upstream) }
   res.status = answer.code.to_i
@@ -78,16 +109,17 @@ server.mount_proc("/") do |req, res|
   path = File.join(config.out_dir, req.path)
   path = File.join(path, "index.html") if File.directory?(path)
   if File.file?(path) && File.expand_path(path).start_with?(config.out_dir)
-    res.body = File.binread(path)
     res.content_type = WEBrick::HTTPUtils.mime_type(path, WEBrick::HTTPUtils::DefaultMimeTypes)
+    body = File.binread(path)
+    res.body = res.content_type.start_with?("text/html") ? for_machine.call(req, body) : body
   else
     res.status = 404
     res.content_type = "text/html; charset=utf-8"
-    res.body = File.binread(File.join(config.out_dir, "404.html"))
+    res.body = for_machine.call(req, File.binread(File.join(config.out_dir, "404.html")))
   end
   res["Cache-Control"] = "no-store"
 end
 
 trap("INT") { server.shutdown }
-puts "Serving http://localhost:#{port}/ (Ctrl-C to stop)"
+puts "Serving http://localhost:#{port}/ and on this machine's address in the network (Ctrl-C to stop)"
 server.start

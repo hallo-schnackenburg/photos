@@ -4,7 +4,7 @@ The photos of Schnackenburg as a small static site: albums (folders of objects),
 
 ```sh
 bundle install
-bin/serve   # builds into _site/, serves http://localhost:4001/, rebuilds on changes
+bin/serve   # builds into _site/, serves http://localhost:4001/, rebuilds on changes; pulls the data repository every 30 s (`PULL_INTERVAL`, 0 = off)
 bin/build   # build only
 ruby -Ilib test/photos_test.rb
 ```
@@ -32,6 +32,11 @@ Layout:
 - `templates/` – ERB templates; `layout.html.erb` wraps every page, `_*.html.erb` are partials
 - `assets/style.css` – what belongs to this site; the shared look (`assets/shared/`) is copied from the `style` folder by `../style/bin/sync assets/shared`
 
+## Adressen
+
+Ein Foto liegt unter `/<album>/<titel>-<id-ende>/`; die letzten sechs Zeichen der ID bleiben im Slug, auch wenn der Titel sich ändert. Die alte Adresse eines umbenannten Fotos
+ergibt 404; die Seite `404.html` (`assets/moved.js`) sucht dann in `photos.json` die ID mit diesem Ende und leitet auf die neue Adresse weiter. Albumadressen haben kein ID-Ende.
+
 ## Hochladen, Anmeldung und „Meine Fotos“
 
 `/hochladen/#<Schlüssel>` (`assets/upload.js`) ist die Seite zum Upload-Link eines Albums: Wer den Link hat, lädt Fotos in dieses Album, ohne Konto (Prüfsumme und Vorschaubilder im Browser, Dateien
@@ -39,3 +44,5 @@ direkt in den Speicher, danach `/api/photos/album/*`). Der Browser merkt sich ei
 übernimmt die Bilder des Browsers. Dort ändert und löscht man seine eigenen Fotos. Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist.
 Die Funktion `functions/api` leitet `/api` an den Worker des Editors weiter (`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung und Links der Alben:
 `editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.
+
+`bin/serve` listens on all addresses, so a phone in the same network can open `http://<ip of the machine>:4001`: the pages the server hands out then name that machine instead of `localhost` for the sign-in service, and `/api` calls are passed on to the Worker as if they came from `localhost`. Start the sign-in service with `npm run local` in `id` (it listens on all addresses too).

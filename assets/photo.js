@@ -1,6 +1,8 @@
-// The page of a picture: the arrow keys go to the neighbours, Esc back to the album; whoever owns the picture can change its title and description
-// right there, and remove it.
+// The page of a picture: the arrow keys go to the neighbours, Esc back to where the person came from. Whoever owns the picture sees the buttons
+// "Bearbeiten" (title, description and license, saved together) and "Foto löschen". The owner's view comes from the browser's own store
+// (photo-early.js, store.js) and is verified with the Worker afterwards.
 import { el, ask, worker, whoAmI, grow } from './ui.js'
+import { save, put, drop, clear } from './store.js'
 
 const root = document.querySelector('.viewer')
 const { photo: ID, id: IDBASE, api: API, album: ALBUM, albumName: ALBUM_NAME } = root.dataset
@@ -42,61 +44,140 @@ document.addEventListener('keydown', (event) => {
   else if (event.key === 'Escape') location.href = from.href
 })
 
-async function ownerTools() {
+const owner = root.querySelector('.owner')
+const side = root.querySelector('.side')
+const licenses = JSON.parse(root.dataset.licenses || '[]')
+const call = worker(API, IDBASE)
+let picture = window.mineAtStart // as the early script found it (the store may be emptied meanwhile by account.js)
+let editing = false
+
+const say = (text) => {
+  owner.querySelector('.status')?.remove()
+  if (text) owner.append(el('p', { className: 'status error', role: 'status', textContent: text }))
+}
+
+/** Asks the Worker whether the person owns the picture and what it looks like now; only texts change, nothing moves. */
+async function verify() {
   const me = await whoAmI(IDBASE)
-  if (!me?.handle) return
-  const call = worker(API, IDBASE)
-  let picture
+  if (!me?.handle) {
+    clear()
+    if (!editing) owner.hidden = true
+    return
+  }
+  let list
   try {
-    picture = (await call('GET', '/photos/mine')).pictures.find((p) => p.id === ID)
+    list = (await call('GET', '/photos/mine')).pictures
   } catch {
     return
   }
-  if (!picture) return
-
-  const status = el('p', { className: 'status', role: 'status' })
-  const say = (text) => (status.textContent = text)
-  const field = (name, current, placeholder, className) => {
-    const area = el('textarea', { rows: 1, value: current || '', placeholder, className: `edit ${className}` })
-    area.addEventListener('input', () => grow(area))
-    area.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault()
-        area.blur()
-      }
-    })
-    area.addEventListener('change', async () => {
-      try {
-        await call('PATCH', `/photos/pictures/${ID}`, { [name]: area.value })
-        picture[name] = area.value
-        say('')
-      } catch (error) {
-        area.value = picture[name] || ''
-        say(error.message)
-      }
-      grow(area)
-    })
-    return area
+  save(me.handle, list)
+  const found = list.find((p) => p.id === ID)
+  if (!found) {
+    picture = undefined
+    owner.hidden = true
+    return
   }
-  const title = field('title', root.querySelector('[data-field="title"]').textContent, 'Titel', 'title')
-  const caption = field('caption', root.querySelector('[data-field="caption"]')?.textContent, 'Beschreibung hinzufügen', 'caption')
-  root.querySelector('[data-field="title"]').replaceWith(title)
-  const old = root.querySelector('[data-field="caption"]')
-  old ? old.replaceWith(caption) : title.after(caption)
-
-  const remove = el('button', { type: 'button', className: 'danger', textContent: 'Foto löschen' })
-  remove.addEventListener('click', async () => {
-    if (!(await ask('Foto löschen?', 'Ja, löschen', 'Nein'))) return
-    try {
-      await call('DELETE', `/photos/pictures/${ID}`)
-    } catch (error) {
-      if (error.status !== 404) return say(error.message)
-    }
-    location.href = '/mein/'
-  })
-  root.querySelector('.owner').replaceChildren(status, remove)
-  root.querySelector('.owner').hidden = false
-  requestAnimationFrame(() => [title, caption].forEach(grow))
+  picture = found
+  owner.hidden = false
+  if (!editing) window.applyPicture(picture)
 }
 
-ownerTools()
+function edit() {
+  if (editing || !picture) return
+  editing = true
+  side.classList.add('editing')
+  const buttons = [...owner.children]
+  const title = root.querySelector('[data-field="title"]')
+  const caption = root.querySelector('[data-field="caption"]')
+  const license = root.querySelector('[data-field="license"]')
+  const kept = { license: [...license.childNodes] }
+
+  const area = (current, placeholder, className) => {
+    const input = el('textarea', { rows: 1, value: current || '', placeholder, className: `edit ${className}` })
+    input.addEventListener('input', () => grow(input))
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault()
+        done(true)
+      } else if (event.key === 'Escape') done(false)
+    })
+    return input
+  }
+  const titleField = area(picture.title ?? title.textContent, 'Titel', 'title')
+  const captionField = area(picture.caption ?? caption.textContent, 'Beschreibung', 'caption')
+  const select = el('select', { className: 'edit' }, ...licenses.map(([key, label]) => el('option', { value: key, textContent: label })))
+  const before = picture.license || 'all_rights'
+  select.value = before
+
+  title.replaceWith(titleField)
+  caption.replaceWith(captionField)
+  license.replaceChildren(select)
+  const ok = el('button', { type: 'button', className: 'button', textContent: 'Speichern' })
+  const cancel = el('button', { type: 'button', className: 'pill', textContent: 'Verwerfen' })
+  ok.addEventListener('click', () => done(true))
+  cancel.addEventListener('click', () => done(false))
+  owner.replaceChildren(ok, cancel)
+  ;[titleField, captionField].forEach(grow)
+  titleField.focus()
+
+  const controls = [ok, cancel, titleField, captionField, select]
+  let busy = false
+  const lock = (on) => {
+    controls.forEach((c) => (c.disabled = on))
+    ok.setAttribute('aria-busy', String(on))
+  }
+
+  async function done(saveIt) {
+    if (busy) return
+    if (saveIt) {
+      const changes = {}
+      if (titleField.value.trim() !== (picture.title ?? '')) changes.title = titleField.value
+      if (captionField.value.trim() !== (picture.caption ?? '')) changes.caption = captionField.value
+      if (select.value !== before) changes.license = select.value
+      if (Object.keys(changes).length) {
+        busy = true
+        say('')
+        lock(true)
+        try {
+          await call('PATCH', `/photos/pictures/${ID}`, changes)
+        } catch (error) {
+          busy = false
+          lock(false)
+          return say(error.message)
+        }
+        busy = false
+        picture = { ...picture, ...changes, ...(changes.title !== undefined && { title: changes.title.trim() }), ...(changes.caption !== undefined && { caption: changes.caption.trim() }) }
+        put(picture)
+      }
+    }
+    titleField.replaceWith(title)
+    captionField.replaceWith(caption)
+    license.replaceChildren(...kept.license)
+    window.applyPicture(picture)
+    owner.replaceChildren(...buttons)
+    side.classList.remove('editing')
+    editing = false
+  }
+}
+
+async function remove() {
+  if (!(await ask('Foto löschen?', 'Ja, löschen', 'Nein'))) return
+  const buttons = [...owner.querySelectorAll('button')]
+  buttons.forEach((b) => (b.disabled = true))
+  owner.querySelector('[data-act="remove"]').setAttribute('aria-busy', 'true')
+  try {
+    await call('DELETE', `/photos/pictures/${ID}`)
+  } catch (error) {
+    if (error.status !== 404) {
+      buttons.forEach((b) => (b.disabled = false))
+      owner.querySelector('[data-act="remove"]').removeAttribute('aria-busy')
+      return say(error.message)
+    }
+  }
+  drop(ID)
+  location.href = '/mein/'
+}
+
+owner.querySelector('[data-act="edit"]').addEventListener('click', edit)
+owner.querySelector('[data-act="remove"]').addEventListener('click', remove)
+verify()

@@ -122,7 +122,7 @@ function confirmRights() {
   return new Promise((resolve) => {
     const ok = el('button', { type: 'submit', value: 'ok', textContent: 'Ja, genau', autofocus: true })
     const cancel = el('button', { type: 'submit', value: 'cancel', textContent: 'Nein' })
-    const form = el('form', { method: 'dialog' }, el('p', { textContent: 'Du hast die Rechte an den Fotos und stimmst der Veröffentlichung zu?' }), el('div', { className: 'dialog-actions' }, cancel, ok))
+    const form = el('form', { method: 'dialog' }, el('p', { textContent: 'Du hast die Rechte an den Fotos und stimmst der Veröffentlichung unter CC BY 4.0 zu?' }), el('div', { className: 'dialog-actions' }, cancel, ok))
     const dialog = el('dialog', { className: 'confirm' }, form)
     dialog.addEventListener('close', () => {
       resolve(dialog.returnValue === 'ok')

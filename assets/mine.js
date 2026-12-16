@@ -1,6 +1,7 @@
 // "Meine Fotos": the stream of the pictures a person uploaded through an upload link (and took over by signing in). A picture opens its page,
 // where it is changed or removed. Talks to /api/photos/* (the Worker).
 import { el, worker, whoAmI } from './ui.js'
+import { save } from './store.js'
 
 const root = document.getElementById('mine')
 const { id: ID, files: FILES, api: API } = root.dataset
@@ -67,6 +68,7 @@ async function start() {
     const state = await call('GET', '/photos/mine')
     // what was just taken over may not be listed yet: it is added here
     const pictures = [...taken.filter((p) => !state.pictures.some((q) => q.id === p.id)), ...state.pictures]
+    save(me.handle, pictures)
     render(pictures, where)
   } catch (error) {
     root.replaceChildren(el('p', { className: 'status error', textContent: error.message }))
