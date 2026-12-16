@@ -120,6 +120,14 @@ module Photos
 
     def label(record) = record["title"] || record["name"] || record["id"]
 
+    # Width over height of the picture, for the rows of the grids (3:2 where the size is not known).
+    def ratio(photo)
+      files = Array(photo["files"])
+      file = files.find { |f| f["role"] == "main" } || files.first || {}
+      width, height = file["width"].to_f, file["height"].to_f
+      width.positive? && height.positive? ? (width / height).round(4) : 1.5
+    end
+
     def public_tags(photo) = Array(photo["tags"]).reject { |t| t.to_s.start_with?("_") }
 
     def neighbours(photo)
@@ -241,6 +249,8 @@ module Photos
         page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
       page("/mein/", "mine", title: "Meine Fotos", noindex: true, sitemap: false)
+      # For the page of a person: where the page of each picture is (the pictures that are not built yet have none).
+      write("photos.json", JSON.generate(@data.photos.to_h { |p| [p["id"], p["url"]] }))
       page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)
       page("/404.html", "not_found", title: "Seite nicht gefunden", file: "404.html", sitemap: false)
 

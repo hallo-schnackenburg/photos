@@ -1,111 +1,27 @@
-// "Meine Fotos": the pictures a person uploaded through an upload link (and took over by signing in): change and remove them.
-// Talks to /api/photos/* (the Worker).
+// "Meine Fotos": the stream of the pictures a person uploaded through an upload link (and took over by signing in). A picture opens its page,
+// where it is changed or removed. Talks to /api/photos/* (the Worker).
+import { el, worker, whoAmI } from './ui.js'
+
 const root = document.getElementById('mine')
 const { id: ID, files: FILES, api: API } = root.dataset
 const KEY = 'photos-batch'
-
-const el = (tag, props = {}, ...children) => {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...children.filter((c) => c !== null && c !== undefined))
-  return node
-}
+const call = worker(API, ID)
 const back = () => encodeURIComponent(location.href)
 
-// --- the API: a token that has run out is renewed once by the service, then the call is repeated ---
-async function renew() {
-  try {
-    return (await fetch(`${ID}/session`, { credentials: 'include' })).ok
-  } catch {
-    return false
+/** Where the page of each picture is (built with the site: a picture that was added a moment ago has none yet). */
+const pages = () => fetch('/photos.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+
+function render(pictures, where) {
+  if (pictures.length === 0) return root.replaceChildren(el('p', { className: 'subtitle', textContent: 'Noch keine Fotos.' }))
+  const rows = el('ul', { className: 'rows' })
+  for (const picture of pictures) {
+    const image = el('img', { src: `${FILES}/${picture.preview}`, alt: picture.alt || '', loading: 'lazy' })
+    const ratio = picture.width && picture.height ? (picture.width / picture.height).toFixed(4) : '1.5'
+    const link = where[picture.id] ? el('a', { href: where[picture.id] }, image) : image
+    rows.append(el('li', { style: `--r: ${ratio}` }, link))
   }
-}
-
-async function api(method, path, body, retried = false) {
-  const response = await fetch(API + path, { method, credentials: 'same-origin', headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
-  if (response.status === 401 && !retried && (await renew())) return api(method, path, body, true)
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw Object.assign(new Error(data?.error || `Fehler ${response.status}`), { status: response.status })
-  return data
-}
-
-// --- the page ---
-let state = { pictures: [] }
-const status = el('p', { className: 'status', role: 'status' })
-const say = (text, error = false) => {
-  status.textContent = text
-  status.classList.toggle('error', error)
-}
-const grow = (area) => {
-  area.style.height = 'auto'
-  area.style.height = `${area.scrollHeight}px`
-}
-
-function card(picture) {
-  const image = el('img', { src: `${FILES}/${picture.preview}`, alt: picture.alt || '', loading: 'lazy' })
-  const field = (name, value, placeholder, save) => {
-    const area = el('textarea', { rows: 1, value: value || '', placeholder })
-    area.addEventListener('input', () => grow(area))
-    area.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault()
-        area.blur()
-      }
-    })
-    area.addEventListener('change', async () => {
-      try {
-        await save(area.value)
-        picture[name] = area.value
-        say('')
-      } catch (error) {
-        area.value = picture[name] || ''
-        say(error.message, true)
-      }
-      grow(area)
-    })
-    requestAnimationFrame(() => grow(area))
-    return area
-  }
-  const patch = (data) => api('PATCH', `/photos/pictures/${picture.id}`, data)
-  const remove = el('button', { type: 'button', textContent: 'Löschen', className: 'remove' })
-  let timer
-  remove.addEventListener('click', async () => {
-    if (!timer) {
-      remove.textContent = 'Ja, löschen'
-      remove.classList.add('confirm')
-      timer = setTimeout(() => {
-        remove.textContent = 'Löschen'
-        remove.classList.remove('confirm')
-        timer = undefined
-      }, 4000)
-      return
-    }
-    clearTimeout(timer)
-    // The card goes at once; the removal takes a moment on the server. If it fails, the card comes back.
-    const at = state.pictures.findIndex((p) => p.id === picture.id)
-    state.pictures = state.pictures.filter((p) => p.id !== picture.id)
-    render()
-    try {
-      await api('DELETE', `/photos/pictures/${picture.id}`)
-    } catch (error) {
-      // 404: the picture is gone already, which is what was asked for
-      if (error.status === 404) return
-      state.pictures.splice(Math.min(at, state.pictures.length), 0, picture)
-      render()
-      say(error.message, true)
-    }
-  })
-  return el(
-    'li',
-    { className: 'mine-card' },
-    image,
-    field('title', picture.title, 'Titel', (v) => patch({ title: v })),
-    field('caption', picture.caption, 'Beschreibung', (v) => patch({ caption: v })),
-    el('div', { className: 'mine-actions' }, el('span', { className: 'mine-album', textContent: picture.album || '' }), remove),
-  )
-}
-
-function render() {
-  root.replaceChildren(status, el('ul', { className: 'mine-grid' }, ...state.pictures.map(card)))
+  const count = pictures.length === 1 ? '1 Foto' : `${pictures.length} Fotos`
+  root.replaceChildren(el('p', { className: 'subtitle', textContent: count }), rows)
 }
 
 /** What this browser uploaded without an account becomes the person's. */
@@ -118,7 +34,7 @@ async function claim() {
   }
   if (!batch) return []
   try {
-    const { pictures } = await api('POST', '/photos/claim', { batch })
+    const { pictures } = await call('POST', '/photos/claim', { batch })
     localStorage.removeItem(KEY)
     return pictures || []
   } catch {
@@ -128,15 +44,15 @@ async function claim() {
 }
 
 async function start() {
-  const me = await fetch(`${ID}/session`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  const me = await whoAmI(ID)
   if (!me) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/?return=${back()}`, textContent: 'Anmelden' }))
   if (!me.handle) return root.replaceChildren(el('a', { className: 'button', href: `${ID}/handle?return=${back()}`, textContent: 'Name wählen' }))
   try {
-    const taken = await claim()
-    state = await api('GET', '/photos/mine')
+    const [taken, where] = [await claim(), await pages()]
+    const state = await call('GET', '/photos/mine')
     // what was just taken over may not be listed yet: it is added here
-    state.pictures = [...taken.filter((p) => !state.pictures.some((q) => q.id === p.id)), ...state.pictures]
-    render()
+    const pictures = [...taken.filter((p) => !state.pictures.some((q) => q.id === p.id)), ...state.pictures]
+    render(pictures, where)
   } catch (error) {
     root.replaceChildren(el('p', { className: 'status error', textContent: error.message }))
   }

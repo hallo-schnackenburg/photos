@@ -32,7 +32,7 @@
     </div>
   </header>
 <% end -%>
-  <main class="wrap">
+  <main class="<%= page[:template] == "photo" ? "full" : "wrap" %>">
 <%= body %>
   </main>
 </body>

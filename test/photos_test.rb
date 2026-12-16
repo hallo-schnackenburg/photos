@@ -135,9 +135,34 @@ class PhotosTest < Minitest::Test
   def test_upload_page_is_there_for_the_link_and_not_for_search_engines
     files = build
     page = files["hochladen/index.html"]
-    assert_includes page, '<div id="upload" data-id="https://id.schnackenburg.de" data-api="/api"></div>'
+    assert_includes page, '<div id="upload" data-id="https://id.schnackenburg.de" data-files="https://files.example.de" data-api="/api"></div>'
     assert_includes page, 'name="robots" content="noindex, nofollow"'
     refute_includes files["sitemap.xml"], "/hochladen/"
+  end
+
+  def test_the_pictures_of_an_album_lie_in_rows_by_their_proportions
+    photo("01dddddddddddddddddddddd01", "files" => [{ "role" => "main", "path" => "files/01/original.jpg", "width" => 3000, "height" => 2000 }])
+    photo("01dddddddddddddddddddddd02")
+    page = build["lichterfest-2026/index.html"]
+    assert_includes page, '<li style="--r: 1.5">'
+    assert_equal 2, page.scan('<li style="--r:').size
+  end
+
+  def test_a_picture_page_has_the_viewer_with_the_details_in_the_sidebar
+    photo("01dddddddddddddddddddddd01", "caption" => "Am Hafen")
+    photo("01dddddddddddddddddddddd02")
+    files = build
+    page = files.values.find { |text| text.include?('data-photo="01dddddddddddddddddddddd01"') }
+    refute_nil page
+    assert_includes page, '<p class="caption" data-field="caption">Am Hafen</p>'
+    assert_includes page, 'class="side"'
+    assert_includes page, 'class="owner" hidden'
+  end
+
+  def test_the_site_lists_where_each_picture_page_is_for_the_page_of_a_person
+    photo("01dddddddddddddddddddddd01")
+    index = JSON.parse(build["photos.json"])
+    assert_match %r{\A/lichterfest-2026/bild-01[^/]*/\z}, index["01dddddddddddddddddddddd01"]
   end
 
   def test_a_picture_is_credited_to_its_owner_when_uploaded_and_nobody_else_is_named

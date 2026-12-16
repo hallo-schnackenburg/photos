@@ -1,6 +1,6 @@
-<ul class="grid">
+<ul class="rows">
 <% photos.each do |photo| -%>
-  <li>
+  <li style="--r: <%= data.ratio(photo) %>">
     <a href="<%= photo["url"] %>">
       <img src="<%= h data.image_url(photo, preview: true) %>" alt="<%= h photo["alt"] || data.label(photo) %>" loading="lazy">
     </a>

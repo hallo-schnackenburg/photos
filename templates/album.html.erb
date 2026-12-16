@@ -1,4 +1,4 @@
-<p class="meta"><a href="/">Alle Alben</a></p>
-<h1><%= h album.name %></h1>
-<p class="meta"><%= photos_count(album.photos.size) %><%= " · #{date_de(album.date)}" unless date_de(album.date).empty? %></p>
+<a class="back" href="/">← Alle Alben</a>
+<h1 class="title"><%= h album.name %></h1>
+<p class="subtitle"><%= photos_count(album.photos.size) %><%= " · #{date_de(album.date)}" unless date_de(album.date).empty? %></p>
 <%= render "_grid", photos: album.photos %>

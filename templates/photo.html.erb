@@ -1,41 +1,41 @@
 <% album = photo["album"]; previous, following = data.neighbours(photo); makers = data.makers(photo) -%>
-<p class="meta"><a href="/">Alle Alben</a> · <a href="<%= album.url %>"><%= h album.name %></a></p>
-<figure class="photo">
-  <img src="<%= h data.image_url(photo) %>" alt="<%= h photo["alt"] || data.label(photo) %>">
-  <figcaption>
-    <h1><%= h data.label(photo) %></h1>
-<% if photo["caption"] -%>
-    <p><%= h photo["caption"] %></p>
-<% end -%>
-  </figcaption>
-</figure>
-<nav class="pager" aria-label="Fotos im Album">
+<div class="viewer" data-photo="<%= h photo["id"] %>" data-id="<%= h config.id_base_url %>" data-api="/api" data-album="<%= h album.url %>">
+  <section class="stage">
+    <a class="back" href="<%= album.url %>">← <%= h album.name %></a>
+    <img src="<%= h data.image_url(photo) %>" alt="<%= h photo["alt"] || data.label(photo) %>">
 <% if previous -%>
-  <a rel="prev" href="<%= previous["url"] %>">← <%= h data.label(previous) %></a>
-<% else -%>
-  <span></span>
+    <a class="step prev" rel="prev" href="<%= previous["url"] %>" aria-label="Voriges Foto"></a>
 <% end -%>
 <% if following -%>
-  <a rel="next" href="<%= following["url"] %>"><%= h data.label(following) %> →</a>
+    <a class="step next" rel="next" href="<%= following["url"] %>" aria-label="Nächstes Foto"></a>
 <% end -%>
-</nav>
-<dl class="facts">
+  </section>
+  <aside class="side">
+    <h1 data-field="title"><%= h data.label(photo) %></h1>
+<% if photo["caption"] -%>
+    <p class="caption" data-field="caption"><%= h photo["caption"] %></p>
+<% end -%>
+    <dl class="facts">
 <% unless date_de(photo["date"]).empty? -%>
-  <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
+      <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
 <% end -%>
 <% if credit(photo) || makers.any? -%>
-  <dt>Foto</dt>
-  <dd>
+      <dt>Foto</dt>
+      <dd>
 <% if makers.any? -%>
 <%= makers.map { |m| (url = data.profile_url(m)) ? %(<a href="#{h url}">#{h data.label(m)}</a>) : h(data.label(m)) }.join(", ") %>
 <% else -%>
-    <%= h credit(photo) %>
+        <%= h credit(photo) %>
 <% end -%>
-  </dd>
+      </dd>
 <% end -%>
-  <dt>Lizenz</dt>
-  <dd><%= license_url(photo) ? %(<a href="#{h license_url(photo)}" rel="license">#{h license_label(photo)}</a>) : h(license_label(photo)) %></dd>
+      <dt>Lizenz</dt>
+      <dd><%= license_url(photo) ? %(<a href="#{h license_url(photo)}" rel="license">#{h license_label(photo)}</a>) : h(license_label(photo)) %></dd>
 <% if data.public_tags(photo).any? -%>
-  <dt>Tags</dt><dd><%= data.public_tags(photo).map { |t| h(t) }.join(", ") %></dd>
+      <dt>Tags</dt><dd><%= data.public_tags(photo).map { |t| h(t) }.join(", ") %></dd>
 <% end -%>
-</dl>
+    </dl>
+    <div class="owner" hidden></div>
+  </aside>
+</div>
+<script type="module" src="<%= asset("photo.js") %>"></script>
