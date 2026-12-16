@@ -44,5 +44,6 @@ direkt in den Speicher, danach `/api/photos/album/*`). Der Browser merkt sich ei
 übernimmt die Bilder des Browsers. Dort ändert und löscht man seine eigenen Fotos. Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist.
 Die Funktion `functions/api` leitet `/api` an den Worker des Editors weiter (`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung und Links der Alben:
 `editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.
+Auf der Upload-Seite öffnet ein Klick auf ein Foto die Großansicht; das (x) nimmt ein Foto wieder heraus (`POST /api/photos/album/remove`), aber nur, wenn es dieser Browser oder diese angemeldete Person hochgeladen hat.
 
 `bin/serve` listens on all addresses, so a phone in the same network can open `http://<ip of the machine>:4001`: the pages the server hands out then name that machine instead of `localhost` for the sign-in service, and `/api` calls are passed on to the Worker as if they came from `localhost`. Start the sign-in service with `npm run local` in `id` (it listens on all addresses too).

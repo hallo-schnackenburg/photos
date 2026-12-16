@@ -49,7 +49,8 @@ h1 { font: 600 clamp(1.7rem, 4vw, 2.3rem)/1.2 var(--font-head); margin: 1.2rem 0
 .rows li { position: relative; flex-grow: calc(var(--r) * 100); flex-basis: calc(var(--r) * 13rem); min-width: 0; }
 .rows li::before { content: ''; position: absolute; inset: 0; border-radius: 12px; background: var(--tile); animation: pulse 1.4s ease-in-out infinite; }
 .rows li > * { position: relative; }
-.rows::after { content: ''; flex-grow: 1000000; }
+/* The filler takes what is left of a sparse last row (a quarter of the width or more); a nearly full last row has no room for it, it wraps onto a line of its own and the pictures stretch to the full width like the rows above. */
+.rows::after { content: ''; flex: 1000000 1 25%; margin-top: calc(var(--gap) * -1); }
 .rows a { display: block; }
 .rows .ghost { aspect-ratio: var(--r); }
 .rows img { width: 100%; aspect-ratio: var(--r); object-fit: cover; border-radius: 12px; }

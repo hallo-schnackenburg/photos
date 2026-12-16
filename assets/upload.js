@@ -1,5 +1,7 @@
 // The page of an upload link: anybody who has the link adds pictures to the album, without an account. The link is /hochladen/#<token>;
 // the token stays in the fragment, so it never goes to a server by itself. Talks to /api/photos/album/* (the Worker) and to the bucket.
+import { ask } from './ui.js'
+
 const root = document.getElementById('upload')
 const { id: ID, api: API, files: FILES } = root.dataset
 const MAX_BYTES = 40 * 1024 * 1024
@@ -211,6 +213,42 @@ async function keepAwake() {
 }
 const leaving = (event) => event.preventDefault()
 
+/** A picture in large, on the dark ground; a click or Escape closes it. */
+function enlarge(src) {
+  const image = el('img', { src, alt: '' })
+  const dialog = el('dialog', { className: 'lightbox' }, image)
+  dialog.addEventListener('click', () => dialog.close())
+  dialog.addEventListener('close', () => dialog.remove())
+  document.body.append(dialog)
+  dialog.showModal()
+}
+
+/** A tile whose picture is entered: it opens large on a click, and the (x) takes the picture out again (after a question). */
+function settle(tile, { id, source, later }) {
+  tile.classList.remove('pending')
+  tile.dataset.id = id
+  const image = tile.querySelector('img')
+  image.addEventListener('click', () => enlarge(source()))
+  const button = el('button', { type: 'button', className: 'remove', textContent: '×', title: 'Entfernen', ariaLabel: 'Entfernen' })
+  button.addEventListener('click', async () => {
+    if (!(await ask('Foto entfernen?', 'Ja, entfernen', 'Nein'))) return
+    tile.classList.add('pending')
+    try {
+      await api('/photos/album/remove', { batch: knownBatch(), id })
+    } catch (error) {
+      if (error.status !== 404) {
+        tile.classList.remove('pending')
+        return say(error.message, true)
+      }
+    }
+    tile.remove()
+    if (later) done--
+    else earlier--
+    refresh()
+  })
+  tile.append(button)
+}
+
 /** Each picture is a tile: dimmed with a thin ring while it goes up, plain when it is entered. */
 async function upload(files) {
   const queue = [...files]
@@ -224,10 +262,13 @@ async function upload(files) {
     while (made.length > 0) {
       const group = made.splice(0, BATCH)
       try {
-        await retrying(() => api('/photos/album/pictures', { batch: batch(), pictures: group.map(({ file }) => ({ file })) }))
+        const { ids } = await retrying(() => api('/photos/album/pictures', { batch: batch(), pictures: group.map(({ file }) => ({ file })) }))
         done += group.length
         months.add(newest())
-        for (const { tile } of group) tile.classList.remove('pending')
+        for (const [i, { tile, original }] of group.entries()) {
+          let url
+          settle(tile, { id: ids[i], later: true, source: () => (url ||= URL.createObjectURL(original)) })
+        }
         refresh()
       } catch (error) {
         failed.push(error.message)
@@ -243,7 +284,7 @@ async function upload(files) {
       const url = URL.createObjectURL(prepared.thumb)
       tile.append(el('img', { src: url, alt: '', onload: () => URL.revokeObjectURL(url) }))
       await store(prepared)
-      made.push({ file: prepared.entry, tile })
+      made.push({ file: prepared.entry, tile, original: file })
     } catch (error) {
       failed.push(error.message)
       tile.remove()
@@ -305,7 +346,12 @@ async function start() {
     const month = monthOf(picture.id)
     if (month) months.add(month)
   }
-  for (const picture of before) if (picture.preview) grid.append(el('li', { className: 'tile' }, el('img', { src: `${FILES}/${picture.preview}`, alt: '', loading: 'lazy' })))
+  for (const picture of before) {
+    if (!picture.preview) continue
+    const tile = el('li', { className: 'tile' }, el('img', { src: `${FILES}/${picture.preview}`, alt: '', loading: 'lazy' }))
+    grid.append(tile)
+    settle(tile, { id: picture.id, source: () => `${FILES}/${picture.web ?? picture.preview}` })
+  }
   earlier = before.length
   loaded = true
   canSignIn = !(await signedIn())
