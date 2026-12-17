@@ -2,6 +2,9 @@
 @import url('shared/tokens.css');
 @import url('shared/components.css');
 
+/* Pages on white; the page of a picture is the exception: white panels on the grey ground. */
+:root { --background: var(--surface); }
+body.page-photo { --background: var(--zinc-100); }
 main { padding-bottom: var(--space-7); }
 
 .albums { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
