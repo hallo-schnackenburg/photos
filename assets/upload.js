@@ -321,7 +321,7 @@ async function start() {
     chosen(event.dataTransfer.files)
   })
   root.replaceChildren(
-    el('div', { className: 'page-head' }, el('span', { className: 'site-name', textContent: 'Schnackenburg' })),
+    el('div', { className: 'page-head' }, el('span', { className: 'site-name', textContent: 'Schnackenburg Fotos' })),
     el('div', { className: 'page-title' }, el('h1', { textContent: album.name })),
     el('label', { className: 'button button--xl button--block add' }, 'Fotos hinzufügen', input),
     status,

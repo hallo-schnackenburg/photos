@@ -30,7 +30,9 @@ if pull_interval.positive? && File.directory?(File.join(config.data_dir, ".git")
   Thread.new do
     failed = false
     loop do
-      output, status = Open3.capture2e("git", "-C", config.data_dir, "pull", "--ff-only", "--quiet")
+      # fetch and merge instead of pull: pull reads FETCH_HEAD, which breaks when several servers pull the same repository at once
+      output, status = Open3.capture2e("git", "-C", config.data_dir, "fetch", "--quiet")
+      output, status = Open3.capture2e("git", "-C", config.data_dir, "merge", "--ff-only", "--quiet", "@{u}") if status.success?
       if status.success?
         warn("git pull in #{config.data_dir} works again.") if failed
       else
