@@ -1,48 +1,84 @@
 /* Shared design tokens of the Schnackenburg apps. Source of truth: the `style` folder; consumers get a copy through `bin/sync`. Do not edit the copies.
+   Rules and sources: DESIGN.md. Names follow HeroUI's variables. Dark mode is not derived yet.
    Inter (variable, with the optical size axis: large type gets the tighter display cut by itself), SIL Open Font License, see fonts/Inter-LICENSE.txt. */
 @font-face { font-family: 'Inter'; src: url('fonts/inter-opsz.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 :root {
-  /* colour */
-  --text: #1c1f22;
-  --muted: #5f6870;
-  --line: #dde2e6;
-  --bg: #ffffff;           /* the ground */
-  --ground: #f4f4f2;       /* the grey ground behind white panels */
-  --surface: #ffffff;      /* panels, dialogs */
-  --tile: #ececea;         /* skeletons and empty picture slots */
-  --accent: #1d5f8a;       /* links */
-  --action: #f2ad2b;       /* the one loud colour: the amber of the lanterns, only for the main action */
-  --on-action: #1d1404;
-  --danger: #a12a2a;
-  --on-danger: #fff;
-  /* the colours of the town's logo (sampled from it); the favicons use the green */
-  --brand-green: #94b539;
-  --brand-brick: #c36640;
-  --brand-navy: #30365c;
-  --brand-slate: #566082;
+  /* primitives */
+  --zinc-900: #18181b;
+  --zinc-300: #b9b9c0;
+  --zinc-500: #6b6b73;
+  --zinc-200: #e4e4e7;
+  --zinc-150: #ebebec;
+  --zinc-100: #f5f5f5;
+  --amber-300: #ffc629;   /* the amber of the lanterns */
+  --green-500: #94b539;   /* the colours of the town's logo: green, brick, navy, slate (green, brick and slate are primitives only) */
+  --brick-500: #c36640;
+  --navy-700: #30365c;
+  --slate-500: #566082;
+  --red-600: #b14434;     /* the red of the town's website */
+
+  /* semantic */
+  --background: var(--zinc-100);   /* the page ground */
+  --surface: #fff;                 /* cards, dialogs, fields on the ground */
+  --foreground: var(--zinc-900);
+  --muted: var(--zinc-500);
+  --border: var(--zinc-200);
+  --default: var(--zinc-150);     /* secondary buttons, filled fields, tab track, skeletons */
+  --accent: var(--amber-300);      /* the primary action, nothing else */
+  --accent-foreground: var(--zinc-900);
+  --danger: var(--red-600);
+  --danger-foreground: #fff;
+  --danger-soft: #f6e9e7;
+  --link: var(--foreground);
+  --focus: var(--zinc-300);
+  --field-border: var(--zinc-150);
+
   /* type */
   --font-body: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-head: var(--font-body);
-  /* shape */
-  --radius: 14px;          /* pictures, tiles, inputs */
-  --radius-panel: 28px;    /* white panels */
-  --radius-dialog: 22px;
-  --radius-small: 10px;    /* frames of text while it is edited */
-  --radius-pill: 999px;    /* buttons, pills, chips */
+
+  /* shape: HeroUI radius scale, base 8 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;        /* fields */
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;      /* cards, panels, dialogs */
+  --radius-pill: 999px;    /* buttons, tabs, chips */
+  --radius-picture: 14px;  /* pictures and tiles */
+
+  /* spacing: unit 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
   --gap: 6px;              /* between pictures */
   --edge: 12px;            /* distance of panels to the window */
   --wrap: 72rem;           /* width of the page column */
+
+  /* sizes sm / md / lg: touch first, desktop from 768px (HeroUI) */
+  --control-sm: 36px;
+  --control-md: 40px;
+  --control-lg: 44px;
+  --control-xl: 56px;      /* the main action of a form: a size of our own */
+  --field-height: 40px;
+
+  color-scheme: light;
   font-optical-sizing: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0f131a; --ground: #0f131a; --surface: #1a202a; --tile: #232a35; --text: #f1eee8; --muted: #98a0ac; --line: #2a313c; --danger: #e07a7a; --on-danger: #2a0d0d; color-scheme: dark; }
+@media (min-width: 768px) {
+  :root { --control-sm: 32px; --control-md: 36px; --control-lg: 40px; --field-height: 36px; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; font: 1.0625rem/1.6 var(--font-body); color: var(--text); background: var(--bg); }
-a { color: var(--accent); text-underline-offset: 0.15em; }
+body { margin: 0; font: 16px/1.5 var(--font-body); color: var(--foreground); background: var(--background); }
+[hidden] { display: none !important; }
+a { color: var(--link); text-underline-offset: 0.15em; }
 img { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 1.25rem; }

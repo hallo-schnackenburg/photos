@@ -1,6 +1,5 @@
 <% album = photo["album"]; previous, following = data.neighbours(photo); makers = data.makers(photo) -%>
 <div class="viewer" data-photo="<%= h photo["id"] %>" data-id="<%= h config.id_base_url %>" data-api="/api" data-album="<%= h album.url %>" data-album-name="<%= h album.name %>" data-licenses="<%= h licenses_json %>">
-  <a class="back" href="<%= album.url %>">← <%= h album.name %></a>
   <section class="stage" style="--photo: url('<%= h data.image_url(photo) %>')">
     <div class="frame">
       <img src="<%= h data.image_url(photo) %>" alt="<%= h photo["alt"] || data.label(photo) %>">
@@ -16,7 +15,7 @@
     <h1 data-field="title"><%= h data.label(photo) %></h1>
     <p class="caption" data-field="caption"<%= " hidden" unless photo["caption"] %>><%= h photo["caption"] %></p>
     <dl class="facts">
-      <dt>Album</dt><dd><a class="pill" href="<%= album.url %>"><%= h album.name %></a></dd>
+      <dt>Album</dt><dd><a class="chip" href="<%= album.url %>"><%= h album.name %></a></dd>
 <% unless date_de(photo["date"]).empty? -%>
       <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
 <% end -%>
@@ -24,7 +23,7 @@
       <dt>Foto</dt>
       <dd>
 <% if makers.any? -%>
-<%= makers.map { |m| (url = data.person_url(m) || data.profile_url(m)) ? %(<a class="pill" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="pill">#{h data.label(m)}</span>) }.join %>
+<%= makers.map { |m| (url = data.person_url(m) || data.profile_url(m)) ? %(<a class="chip" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="chip">#{h data.label(m)}</span>) }.join %>
 <% else -%>
         <%= h credit(photo) %>
 <% end -%>
@@ -37,8 +36,8 @@
 <% end -%>
     </dl>
     <div class="owner" hidden>
-      <button type="button" class="pill" data-act="edit">Bearbeiten</button>
-      <button type="button" class="danger" data-act="remove">Foto löschen</button>
+      <button type="button" class="button button--secondary" data-act="edit">Bearbeiten</button>
+      <button type="button" class="button button--danger-soft" data-act="remove">Foto löschen</button>
     </div>
   </aside>
 </div>

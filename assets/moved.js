@@ -16,10 +16,10 @@ function ownPage({ handle, name } = {}) {
   const { id, files, api } = missing.dataset
   document.title = `${name || handle} – ${document.title.split(' – ').pop()}`
   const page = el('div', {},
-    el('a', { className: 'back', href: '/', textContent: '← Alle Alben' }),
-    el('h1', { className: 'title', textContent: name || handle }),
-    el('p', { className: 'subtitle', textContent: '0 Fotos' }),
-    el('div', { id: 'person' }, el('ul', { className: 'rows' })))
+    el('div', { className: 'page-title' },
+      el('h1', { textContent: name || handle }),
+      el('p', { className: 'subtitle', textContent: '0 Fotos' })),
+    el('div', { id: 'person', className: 'page-body' }, el('ul', { className: 'rows' })))
   const person = page.querySelector('#person')
   Object.assign(person.dataset, { handle, id, files, api })
   page.querySelector('.subtitle').dataset.count = '0'

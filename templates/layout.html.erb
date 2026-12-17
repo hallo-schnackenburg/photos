@@ -31,11 +31,14 @@
 </head>
 <body class="page-<%= page[:template] %>">
 <% unless page[:template] == "upload" -%>
-  <header class="site-header">
-    <div class="wrap">
-      <a class="site-name" href="/"><%= h config.site_name %></a>
+  <header class="page-head wrap">
+    <div class="page-head__top">
+      <a class="site-name" href="/">Schnackenburg</a>
       <nav class="account" data-id="<%= h config.id_base_url %>"><a href="<%= h config.id_base_url %>/?return=<%= CGI.escape(absolute(page[:url])) %>">Anmelden</a></nav>
     </div>
+<% if page[:back] -%>
+    <a class="back" href="<%= h page[:back][0] %>">← <%= h page[:back][1] %></a>
+<% end -%>
   </header>
 <% end -%>
   <main class="<%= page[:template] == "photo" ? "full" : "wrap" %>">

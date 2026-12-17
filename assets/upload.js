@@ -321,8 +321,9 @@ async function start() {
     chosen(event.dataTransfer.files)
   })
   root.replaceChildren(
-    el('h1', {}, album.name, el('span', { textContent: 'Schnackenburg' })),
-    el('label', { className: 'add' }, 'Fotos hinzufügen', input),
+    el('div', { className: 'page-head' }, el('span', { className: 'site-name', textContent: 'Schnackenburg' })),
+    el('div', { className: 'page-title' }, el('h1', { textContent: album.name })),
+    el('label', { className: 'button button--xl button--block add' }, 'Fotos hinzufügen', input),
     status,
     grid,
     foot,
@@ -346,7 +347,7 @@ async function start() {
   earlier = before.length
   loaded = true
   canSignIn = !(await signedIn())
-  signin.append(el('a', { href: `${ID}/?return=${encodeURIComponent(`${location.origin}/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
+  signin.append(el('a', { className: 'button button--outline', href: `${ID}/?return=${encodeURIComponent(`${location.origin}/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
   refresh()
 }
 

@@ -36,7 +36,7 @@ function origin() {
 }
 
 const from = origin()
-const back = root.querySelector('a.back')
+const back = document.querySelector('.page-head .back')
 back.href = from.href
 back.textContent = `← ${from.label}`
 
@@ -116,7 +116,7 @@ function edit() {
   caption.replaceWith(captionField)
   license.replaceChildren(select)
   const ok = el('button', { type: 'button', className: 'button', textContent: 'Speichern' })
-  const cancel = el('button', { type: 'button', className: 'pill', textContent: 'Abbrechen' })
+  const cancel = el('button', { type: 'button', className: 'button button--ghost', textContent: 'Abbrechen' })
   ok.addEventListener('click', () => done(true))
   cancel.addEventListener('click', () => done(false))
   owner.replaceChildren(ok, cancel)

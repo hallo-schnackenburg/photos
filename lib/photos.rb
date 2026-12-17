@@ -297,21 +297,21 @@ module Photos
 
       page("/", "index", title: nil, description: "Fotos aus Schnackenburg an der Elbe: Alben, Veranstaltungen, Orte.", image: cover_image)
       @data.albums.each do |album|
-        page(album.url, "album", title: album.name, album: album, description: "#{album.name}: #{album.photos.size == 1 ? "1 Foto" : "#{album.photos.size} Fotos"}.", image: @data.image_url(album.cover))
+        page(album.url, "album", title: album.name, back: ["/", "Alle Alben"], album: album, description: "#{album.name}: #{album.photos.size == 1 ? "1 Foto" : "#{album.photos.size} Fotos"}.", image: @data.image_url(album.cover))
       end
       @data.photos.each do |photo|
-        page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
+        page(photo["url"], "photo", title: @data.label(photo), back: [photo["album"].url, photo["album"].name], photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
       @data.people.each do |person|
         count = person.photos.size == 1 ? "1 Foto" : "#{person.photos.size} Fotos"
-        page(person.url, "person", title: person.name, person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
+        page(person.url, "person", title: person.name, back: ["/", "Alle Alben"], person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
       end
       # For the 404 page: where the albums are (the old addresses lead there).
         write("albums.json", JSON.generate(@data.albums.map(&:slug)))
       # For the page of a person: where the page of each picture is (the pictures that are not built yet have none).
       write("photos.json", JSON.generate(@data.photos.to_h { |p| [p["id"], p["url"]] }))
       page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)
-      page("/404.html", "not_found", title: "Seite nicht gefunden", file: "404.html", sitemap: false)
+      page("/404.html", "not_found", title: "Seite nicht gefunden", back: ["/", "Alle Alben"], file: "404.html", sitemap: false)
 
       write("sitemap.xml", sitemap)
       write("robots.txt", @config.noindex ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\nSitemap: #{@config.base_url}/sitemap.xml\n")
@@ -330,8 +330,8 @@ module Photos
       first && @data.image_url(first)
     end
 
-    def page(url, template, title:, description: nil, image: nil, file: nil, sitemap: true, noindex: false, **locals)
-      meta = { url: url, title: title, description: description, image: image, template: template, noindex: noindex }
+    def page(url, template, title:, description: nil, image: nil, file: nil, sitemap: true, noindex: false, back: nil, **locals)
+      meta = { url: url, title: title, description: description, image: image, template: template, noindex: noindex, back: back }
       view = View.new(@data, meta)
       body = view.render(template, locals)
       html = view.render("layout", body: body)
