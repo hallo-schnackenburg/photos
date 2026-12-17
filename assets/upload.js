@@ -222,7 +222,7 @@ function settle(tile, { id, source, later }) {
   image.addEventListener('click', () => enlarge(source()))
   const button = el('button', { type: 'button', className: 'remove', textContent: '×', title: 'Entfernen', ariaLabel: 'Entfernen' })
   button.addEventListener('click', async () => {
-    if (!(await ask('Foto entfernen?', 'Ja, entfernen', 'Nein'))) return
+    if (!(await ask('Foto entfernen?', 'Ja, entfernen', 'Nein', { destructive: true }))) return
     tile.classList.add('pending')
     try {
       await api('/photos/album/remove', { batch: knownBatch(), id })

@@ -27,6 +27,7 @@
   <script src="<%= asset("layout.js") %>"></script>
   <script src="<%= asset("rows.js") %>"></script>
   <script type="module" src="<%= asset("account.js") %>"></script>
+  <script type="module" src="<%= asset("removals.js") %>"></script>
 </head>
 <body class="page-<%= page[:template] %>">
 <% unless page[:template] == "upload" -%>
@@ -40,5 +41,6 @@
   <main class="<%= page[:template] == "photo" ? "full" : "wrap" %>">
 <%= body %>
   </main>
+  <script src="<%= asset("gone.js") %>"></script>
 </body>
 </html>

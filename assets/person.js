@@ -1,7 +1,7 @@
 // The page of a person: the pictures that are built into the page. For the person who is signed in, the pictures that are not built yet are added at
 // the top: from this browser's own store at once (store.js), corrected with the Worker afterwards. They open large in place of a page of their own.
 import { el, worker, whoAmI, enlarge } from './ui.js'
-import { load, save } from './store.js'
+import { load, save, removed } from './store.js'
 
 const root = document.getElementById('person')
 const { handle: HANDLE, id: ID, files: FILES, api: API } = root.dataset
@@ -23,7 +23,8 @@ const tile = (picture) => {
 function show(pictures) {
   const known = new Set([...rows.querySelectorAll('li:not([data-added])')].map((item) => item.dataset.id))
   const have = new Map([...rows.querySelectorAll('li[data-added]')].map((item) => [item.dataset.id, item]))
-  const wanted = pictures.filter((p) => p.preview && !known.has(p.id)).sort((a, b) => b.id.localeCompare(a.id))
+  const gone = removed()
+  const wanted = pictures.filter((p) => p.preview && !known.has(p.id) && !gone[p.id]).sort((a, b) => b.id.localeCompare(a.id))
   const items = wanted.map((p) => have.get(p.id) ?? tile(p))
   for (const [id, item] of have) if (!wanted.some((p) => p.id === id)) item.remove()
   if (items.length) rows.prepend(...items)

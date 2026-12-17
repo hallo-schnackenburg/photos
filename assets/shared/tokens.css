@@ -15,6 +15,7 @@
   --action: #f2ad2b;       /* the one loud colour: the amber of the lanterns, only for the main action */
   --on-action: #1d1404;
   --danger: #a12a2a;
+  --on-danger: #fff;
   /* the colours of the town's logo (sampled from it); the favicons use the green */
   --brand-green: #94b539;
   --brand-brick: #c36640;
@@ -36,7 +37,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0f131a; --ground: #0f131a; --surface: #1a202a; --tile: #232a35; --text: #f1eee8; --muted: #98a0ac; --line: #2a313c; --danger: #e07a7a; color-scheme: dark; }
+  :root { --bg: #0f131a; --ground: #0f131a; --surface: #1a202a; --tile: #232a35; --text: #f1eee8; --muted: #98a0ac; --line: #2a313c; --danger: #e07a7a; --on-danger: #2a0d0d; color-scheme: dark; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }

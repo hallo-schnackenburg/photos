@@ -242,4 +242,18 @@ class PhotosTest < Minitest::Test
     %w[photos.svg photos.png photos-dev.svg photos-dev.png].each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", "shared", "icons", f)), f }
   end
 
+  def test_every_page_hides_the_pictures_this_browser_took_out
+    photo("01dddddddddddddddddddddd01")
+    config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de")
+    config.instance_variable_set(:@out_dir, @out)
+    capture_io { Photos::Builder.new(config).call }
+    pages = Dir.glob(File.join(@out, "**", "*.html"))
+    refute_empty pages
+    pages.each do |page|
+      html = File.read(page)
+      assert_match %r{<script src="/assets/gone\.js\?v=\d+"></script>\n</body>}, html, page
+      assert_match %r{<script type="module" src="/assets/removals\.js\?v=\d+"></script>}, html, page
+    end
+    %w[gone.js removals.js].each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", f)), f }
+  end
 end

@@ -79,6 +79,7 @@ dialog.confirm p { margin: 0 0 1.8rem; font-size: 1.1rem; line-height: 1.4; text
 .dialog-actions { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0.3rem; }
 .dialog-actions button { font: inherit; border-radius: var(--radius-pill); border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; padding: 0.75rem 1.2rem; font-size: 1.05rem; }
 .dialog-actions button[value='ok'] { padding: 1.05rem 1.2rem; font-size: 1.1rem; background: var(--action); border-color: var(--action); color: var(--on-action); font-weight: 650; }
+.dialog-actions.destructive button[value='ok'] { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .dialog-actions button[value='ok']:focus-visible { outline: none; } /* it has the focus when the dialog opens, and is the big amber button anyway */
 .dialog-actions button[value='cancel'] { border-color: transparent; color: var(--muted); font-weight: 500; }
 @media (hover: hover) { .dialog-actions button[value='cancel']:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }

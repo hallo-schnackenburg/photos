@@ -37,3 +37,38 @@ export const clear = () => {
     localStorage.removeItem(KEY)
   } catch {}
 }
+
+// The pictures this person took out (key `photos-removed`: { <id>: { album, handle, sent? } }): gone.js hides them on the built pages until a build without
+// them is out, removals.js passes them on to the Worker (`sent` once that is done).
+const GONE = 'photos-removed'
+
+export function removed() {
+  try {
+    return JSON.parse(localStorage.getItem(GONE)) || {}
+  } catch {
+    return {}
+  }
+}
+
+const writeRemoved = (value) => {
+  try {
+    if (Object.keys(value).length) localStorage.setItem(GONE, JSON.stringify(value))
+    else localStorage.removeItem(GONE)
+  } catch {}
+}
+
+/** The person takes a picture out: it is gone from this browser's lists at once; the Worker is told by the next page (removals.js). */
+export function takeOut(id, handle) {
+  writeRemoved({ ...removed(), [id]: { album: load()?.pictures?.[id]?.album, handle } })
+  drop(id)
+}
+
+export function markSent(id) {
+  const all = removed()
+  if (all[id]) writeRemoved({ ...all, [id]: { ...all[id], sent: true } })
+}
+
+export function forget(id) {
+  const { [id]: _gone, ...rest } = removed()
+  writeRemoved(rest)
+}

@@ -2,7 +2,7 @@
 // "Bearbeiten" (title, description and license, saved together) and "Foto löschen". The owner's view comes from the browser's own store
 // (photo-early.js, store.js) and is verified with the Worker afterwards.
 import { el, ask, worker, whoAmI, grow, enlarge } from './ui.js'
-import { load, save, put, drop, clear } from './store.js'
+import { load, save, put, takeOut, clear } from './store.js'
 
 const root = document.querySelector('.viewer')
 const { photo: ID, id: IDBASE, api: API, album: ALBUM, albumName: ALBUM_NAME } = root.dataset
@@ -170,22 +170,13 @@ function edit() {
   }
 }
 
-async function remove() {
-  if (!(await ask('Foto löschen?', 'Ja, löschen', 'Nein'))) return
-  const buttons = [...owner.querySelectorAll('button')]
-  buttons.forEach((b) => (b.disabled = true))
-  owner.querySelector('[data-act="remove"]').setAttribute('aria-busy', 'true')
-  try {
-    await call('DELETE', `/photos/pictures/${ID}`)
-  } catch (error) {
-    if (error.status !== 404) {
-      buttons.forEach((b) => (b.disabled = false))
-      owner.querySelector('[data-act="remove"]').removeAttribute('aria-busy')
-      return say(error.message)
-    }
-  }
-  drop(ID)
-  location.href = `/~/${mineHandle()}/`
+/** The picture is gone from this browser's lists at once and the page leads on; the Worker is told by the next page (removals.js, store.js). */
+function remove() {
+  ask('Foto löschen?', 'Ja, löschen', 'Nein', { destructive: true }).then((yes) => {
+    if (!yes) return
+    takeOut(ID, mineHandle())
+    location.href = `/~/${mineHandle()}/`
+  })
 }
 
 owner.querySelector('[data-act="edit"]').addEventListener('click', edit)

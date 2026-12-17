@@ -6,12 +6,12 @@ export const el = (tag, props = {}, ...children) => {
   return node
 }
 
-/** A question with two answers; resolves to true for the first. The big button says yes, the quiet one below it says no. */
-export function ask(text, yes = 'Ja', no = 'Nein') {
+/** A question with two answers; resolves to true for the first. The big button says yes, the quiet one below it says no; `destructive` makes the big one red (removing something). */
+export function ask(text, yes = 'Ja', no = 'Nein', { destructive = false } = {}) {
   return new Promise((resolve) => {
     const ok = el('button', { type: 'submit', value: 'ok', textContent: yes })
     const cancel = el('button', { type: 'submit', value: 'cancel', textContent: no })
-    const form = el('form', { method: 'dialog' }, el('p', { textContent: text }), el('div', { className: 'dialog-actions' }, cancel, ok))
+    const form = el('form', { method: 'dialog' }, el('p', { textContent: text }), el('div', { className: destructive ? 'dialog-actions destructive' : 'dialog-actions' }, cancel, ok))
     const dialog = el('dialog', { className: 'confirm' }, form)
     dialog.addEventListener('close', () => {
       resolve(dialog.returnValue === 'ok')
