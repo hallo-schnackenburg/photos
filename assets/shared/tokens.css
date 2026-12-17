@@ -22,6 +22,7 @@
   --radius: 14px;          /* pictures, tiles, inputs */
   --radius-panel: 28px;    /* white panels */
   --radius-dialog: 22px;
+  --radius-small: 10px;    /* frames of text while it is edited */
   --radius-pill: 999px;    /* buttons, pills, chips */
   --gap: 6px;              /* between pictures */
   --edge: 12px;            /* distance of panels to the window */

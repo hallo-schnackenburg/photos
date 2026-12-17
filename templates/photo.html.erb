@@ -1,7 +1,7 @@
 <% album = photo["album"]; previous, following = data.neighbours(photo); makers = data.makers(photo) -%>
 <div class="viewer" data-photo="<%= h photo["id"] %>" data-id="<%= h config.id_base_url %>" data-api="/api" data-album="<%= h album.url %>" data-album-name="<%= h album.name %>" data-licenses="<%= h licenses_json %>">
-  <section class="stage">
-    <a class="back" href="<%= album.url %>">← <%= h album.name %></a>
+  <a class="back" href="<%= album.url %>">← <%= h album.name %></a>
+  <section class="stage" style="--photo: url('<%= h data.image_url(photo) %>')">
     <div class="frame">
       <img src="<%= h data.image_url(photo) %>" alt="<%= h photo["alt"] || data.label(photo) %>">
 <% if previous -%>
@@ -24,7 +24,7 @@
       <dt>Foto</dt>
       <dd>
 <% if makers.any? -%>
-<%= makers.map { |m| (url = data.profile_url(m)) ? %(<a class="pill" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="pill">#{h data.label(m)}</span>) }.join %>
+<%= makers.map { |m| (url = data.person_url(m) || data.profile_url(m)) ? %(<a class="pill" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="pill">#{h data.label(m)}</span>) }.join %>
 <% else -%>
         <%= h credit(photo) %>
 <% end -%>

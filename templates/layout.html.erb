@@ -21,7 +21,9 @@
   <meta property="og:image" content="<%= h page[:image] %>">
 <% end -%>
   <link rel="stylesheet" href="<%= asset("style.css") %>">
-  <script defer src="<%= asset("account.js") %>"></script>
+  <script src="<%= asset("layout.js") %>"></script>
+  <script src="<%= asset("rows.js") %>"></script>
+  <script type="module" src="<%= asset("account.js") %>"></script>
 </head>
 <body class="page-<%= page[:template] %>">
 <% unless page[:template] == "upload" -%>

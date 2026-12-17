@@ -58,7 +58,7 @@ end
 # A browser closing a connection it kept open is no error worth a stack trace.
 class QuietLog < WEBrick::Log
   def log(level, data)
-    super unless data.to_s.match?(/ECONNRESET|EPIPE/)
+    super unless data.to_s.match?(/ECONNRESET|EPIPE|ECONNABORTED/)
   end
 end
 
@@ -103,6 +103,20 @@ rescue SystemCallError
   res.status = 502
   res.content_type = "application/json"
   res.body = JSON.generate(error: "Der Worker ist nicht erreichbar (npm run local:worker in editor/worker).")
+end
+
+# The style folder, for looking at the style guide and for measuring pages: http://localhost:4001/__style/ and /__style/check.js (this server is not part of what goes online).
+style_dir = File.expand_path("../../style", __dir__)
+server.mount_proc("/__style") do |req, res|
+  relative = req.path.sub(%r{\A/__style/?}, "")
+  file = File.expand_path(relative.empty? ? "index.html" : relative, style_dir)
+  if file.start_with?(style_dir + "/") && !file.include?("/.git/") && File.file?(file)
+    res.content_type = WEBrick::HTTPUtils.mime_type(file, WEBrick::HTTPUtils::DefaultMimeTypes)
+    res.body = File.binread(file)
+  else
+    res.status = 404
+  end
+  res["Cache-Control"] = "no-store"
 end
 
 server.mount_proc("/") do |req, res|

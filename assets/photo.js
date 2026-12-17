@@ -1,13 +1,16 @@
 // The page of a picture: the arrow keys go to the neighbours, Esc back to where the person came from. Whoever owns the picture sees the buttons
 // "Bearbeiten" (title, description and license, saved together) and "Foto löschen". The owner's view comes from the browser's own store
 // (photo-early.js, store.js) and is verified with the Worker afterwards.
-import { el, ask, worker, whoAmI, grow } from './ui.js'
-import { save, put, drop, clear } from './store.js'
+import { el, ask, worker, whoAmI, grow, enlarge } from './ui.js'
+import { load, save, put, drop, clear } from './store.js'
 
 const root = document.querySelector('.viewer')
 const { photo: ID, id: IDBASE, api: API, album: ALBUM, albumName: ALBUM_NAME } = root.dataset
 
-/** Where the person came from, so the back button leads there: the stream, the start page or the album, kept across the steps from picture to picture. */
+/** The handle of the signed-in person as this browser knows it (see store.js). */
+const mineHandle = () => load()?.handle
+
+/** Where the person came from, so the back button leads there: the own page, the start page or the album, kept across the steps from picture to picture. */
 function origin() {
   const key = 'photos-origin'
   const fallback = { href: ALBUM, label: ALBUM_NAME }
@@ -17,10 +20,10 @@ function origin() {
   } catch {}
   const parts = (ref || '').split('/').filter(Boolean)
   let found
-  if (ref === '/mein/') found = { href: '/mein/', label: 'Meine Fotos' }
+  if (parts[0] === '~' && parts.length === 2) found = { href: ref, label: parts[1] === mineHandle() ? 'Meine Fotos' : parts[1] }
   else if (ref === '/') found = { href: '/', label: 'Alle Alben' }
-  else if (parts.length === 1 && ref === ALBUM) found = fallback
-  else if (parts.length === 2 || ref === location.pathname) {
+  else if (ref === ALBUM) found = fallback
+  else if ((parts[0] === 'album' && parts.length === 3) || ref === location.pathname) {
     try {
       found = JSON.parse(sessionStorage.getItem(key))
     } catch {}
@@ -113,12 +116,19 @@ function edit() {
   caption.replaceWith(captionField)
   license.replaceChildren(select)
   const ok = el('button', { type: 'button', className: 'button', textContent: 'Speichern' })
-  const cancel = el('button', { type: 'button', className: 'pill', textContent: 'Verwerfen' })
+  const cancel = el('button', { type: 'button', className: 'pill', textContent: 'Abbrechen' })
   ok.addEventListener('click', () => done(true))
   cancel.addEventListener('click', () => done(false))
   owner.replaceChildren(ok, cancel)
   ;[titleField, captionField].forEach(grow)
   titleField.focus()
+
+  // "Abbrechen" while nothing is changed, "Verwerfen" once something is.
+  const start = [titleField.value, captionField.value]
+  const touched = () => titleField.value !== start[0] || captionField.value !== start[1] || select.value !== before
+  const relabel = () => { cancel.textContent = touched() ? 'Verwerfen' : 'Abbrechen' }
+  ;[titleField, captionField].forEach((field) => field.addEventListener('input', relabel))
+  select.addEventListener('change', relabel)
 
   const controls = [ok, cancel, titleField, captionField, select]
   let busy = false
@@ -175,9 +185,13 @@ async function remove() {
     }
   }
   drop(ID)
-  location.href = '/mein/'
+  location.href = `/~/${mineHandle()}/`
 }
 
 owner.querySelector('[data-act="edit"]').addEventListener('click', edit)
 owner.querySelector('[data-act="remove"]').addEventListener('click', remove)
 verify()
+
+// The picture opens large on a click.
+const shown = document.querySelector('.frame img')
+if (shown) shown.addEventListener('click', () => enlarge(shown.currentSrc || shown.src))

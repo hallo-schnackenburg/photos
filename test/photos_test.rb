@@ -7,6 +7,7 @@ class PhotosTest < Minitest::Test
   FOLDER = "01aaaaaaaaaaaaaaaaaaaaaaaa"
   ANNA   = "01bbbbbbbbbbbbbbbbbbbbbbbb"
   BERT   = "01cccccccccccccccccccccc"
+  CARL   = "01gggggggggggggggggggggggg"
   COLLECTION = "01ffffffffffffffffffffffff"
   PERSONAL   = "01hhhhhhhhhhhhhhhhhhhhhhhh"
 
@@ -61,15 +62,15 @@ class PhotosTest < Minitest::Test
   def test_a_folder_with_the_subtype_album_counts
     write("folders", COLLECTION, "type" => "folder", "subtype" => "album", "of" => "object", "name" => "Zweiter")
     photo("01dddddddddddddddddddddd01", "parent" => COLLECTION)
-    assert build.key?("zweiter/index.html")
+    assert build.key?("album/zweiter/index.html")
   end
 
   def test_album_and_photo_pages
     photo("01dddddddddddddddddddddd01", "caption" => "Die Lichter", "date" => "2026-11-28", "tags" => %w[fest _intern])
     files = build
-    assert_includes files["index.html"], 'href="/lichterfest-2026/"'
-    assert_includes files["lichterfest-2026/index.html"], "Lichterfest 2026"
-    page = files.find { |k, _| k.start_with?("lichterfest-2026/bild-01") }&.last
+    assert_includes files["index.html"], 'href="/album/lichterfest-2026/"'
+    assert_includes files["album/lichterfest-2026/index.html"], "Lichterfest 2026"
+    page = files.find { |k, _| k.start_with?("album/lichterfest-2026/bild-01") }&.last
     assert page, "no page for the photo"
     assert_includes page, "Die Lichter"
     assert_includes page, "28. November 2026"
@@ -79,13 +80,29 @@ class PhotosTest < Minitest::Test
     refute_includes page, "_intern"
   end
 
-  def test_the_maker_links_to_a_profile_only_when_the_person_has_one
+  def test_the_maker_links_to_the_page_of_the_person_only_when_the_person_has_a_handle
+    write("entities", CARL, "type" => "person", "name" => "Carl Ohne Handle")
     photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] })
-    photo("01dddddddddddddddddddddd02", "origin" => { "by" => [BERT] })
+    photo("01dddddddddddddddddddddd02", "origin" => { "by" => [CARL] })
     files = build
-    pages = files.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
-    assert_equal 1, pages.count { |p| p.include?('href="https://ich.schnackenburg.de/anna/"') }
-    assert pages.any? { |p| p.include?("Bert Ohne") && !p.include?("/bert/") }
+    pages = files.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
+    assert_equal 1, pages.count { |p| p.include?('href="/~/anna/"') }
+    assert pages.any? { |p| p.include?("Carl Ohne Handle") && !p.include?("/~/") }
+    refute files.key?("~/carl/index.html")
+  end
+
+  def test_every_person_with_a_handle_has_a_page_with_their_pictures_newest_first
+    photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] }, "date" => "2026-11-01")
+    photo("01dddddddddddddddddddddd02", "origin" => { "by" => [ANNA] }, "date" => "2026-11-28")
+    photo("01dddddddddddddddddddddd03", "origin" => { "by" => [BERT] })
+    files = build
+    page = files["~/anna/index.html"]
+    assert_includes page, "Anna Beispiel"
+    assert_includes page, '<p class="subtitle" data-count="2">2 Fotos</p>'
+    assert_includes page, '<div id="person" data-handle="anna"'
+    assert_equal %w[01dddddddddddddddddddddd02 01dddddddddddddddddddddd01], page.scan(/<li data-id="(\w+)"/).flatten
+    assert_includes files["~/bert/index.html"], '<p class="subtitle" data-count="1">1 Foto</p>'
+    assert_includes files["sitemap.xml"], "/~/anna/"
   end
 
   def test_credit_line_is_shown_without_a_maker
@@ -116,7 +133,7 @@ class PhotosTest < Minitest::Test
     index = files["index.html"]
     assert_includes index, '<nav class="account" data-id="https://id.schnackenburg.de">'
     assert_includes index, 'href="https://id.schnackenburg.de/?return=https%3A%2F%2Ff.example.de%2F"'
-    assert_match(%r{<script defer src="/assets/account\.js\?v=\d+"></script>}, index)
+    assert_match(%r{<script type="module" src="/assets/account\.js\?v=\d+"></script>}, index)
   end
 
   def test_the_address_of_the_sign_in_service_can_be_set
@@ -124,12 +141,9 @@ class PhotosTest < Minitest::Test
     assert_equal "https://id.dev.example.de", config.id_base_url
   end
 
-  def test_my_photos_page_is_there_for_the_script_and_not_for_search_engines
-    files = build
-    page = files["mein/index.html"]
-    assert_includes page, '<div id="mine" data-id="https://id.schnackenburg.de" data-files="https://files.example.de" data-api="/api"></div>'
-    assert_includes page, 'name="robots" content="noindex, nofollow"'
-    refute_includes files["sitemap.xml"], "/mein/"
+  def test_the_addresses_of_the_albums_are_listed_for_the_old_addresses
+    photo("01dddddddddddddddddddddd01")
+    assert_equal ["lichterfest-2026"], JSON.parse(build["albums.json"])
   end
 
   def test_upload_page_is_there_for_the_link_and_not_for_search_engines
@@ -143,9 +157,9 @@ class PhotosTest < Minitest::Test
   def test_the_pictures_of_an_album_lie_in_rows_by_their_proportions
     photo("01dddddddddddddddddddddd01", "files" => [{ "role" => "main", "path" => "files/01/original.jpg", "width" => 3000, "height" => 2000 }])
     photo("01dddddddddddddddddddddd02")
-    page = build["lichterfest-2026/index.html"]
-    assert_includes page, '<li style="--r: 1.5">'
-    assert_equal 2, page.scan('<li style="--r:').size
+    page = build["album/lichterfest-2026/index.html"]
+    assert_includes page, '<li data-id="01dddddddddddddddddddddd01" style="--r: 1.5">'
+    assert_equal 2, page.scan(%q(style="--r:)).size
   end
 
   def test_a_picture_without_a_description_has_a_hidden_one_for_the_owner_view
@@ -169,48 +183,51 @@ class PhotosTest < Minitest::Test
     assert_includes page, '&quot;cc_by&quot;,&quot;CC BY 4.0&quot;'
   end
 
-def test_the_address_of_a_picture_ends_with_the_end_of_its_id_so_that_it_can_be_found_after_a_rename
-  photo("01dddddddddddddddddddddd01", "title" => "Bierstand mit Otto")
-  files = build
-  index = JSON.parse(files["photos.json"])
-  assert_equal "/lichterfest-2026/bierstand-mit-otto-dddd01/", index["01dddddddddddddddddddddd01"]
-  assert files.key?("lichterfest-2026/bierstand-mit-otto-dddd01/index.html")
-end
+  def test_the_address_of_a_picture_ends_with_the_end_of_its_id_so_that_it_can_be_found_after_a_rename
+    photo("01dddddddddddddddddddddd01", "title" => "Bierstand mit Otto")
+    files = build
+    index = JSON.parse(files["photos.json"])
+    assert_equal "/album/lichterfest-2026/bierstand-mit-otto-dddd01/", index["01dddddddddddddddddddddd01"]
+    assert files.key?("album/lichterfest-2026/bierstand-mit-otto-dddd01/index.html")
+  end
 
-def test_a_picture_with_equal_title_and_equal_id_end_still_gets_its_own_address
-  photo("01dddddddddddddddddddddd01", "title" => "Bier")
-  photo("01eeeeeeeeeeeeeeeeeeeeee01", "title" => "Bier")
-  index = JSON.parse(build["photos.json"])
-  assert_equal 2, index.values.uniq.size
-end
+  def test_a_picture_with_equal_title_and_equal_id_end_still_gets_its_own_address
+    photo("01dddddddddddddddddddddd01", "title" => "Bier")
+    photo("01eeeeeeeeeeeeeeeeeeeeee01", "title" => "Bier")
+    index = JSON.parse(build["photos.json"])
+    assert_equal 2, index.values.uniq.size
+  end
 
-def test_the_page_for_missing_addresses_looks_for_a_renamed_picture
-  files = build
-  assert_includes files["404.html"], "data-missing"
-  assert_match(%r{<script type="module" src="/assets/moved\.js\?v=\d+"></script>}, files["404.html"])
-end
+  def test_the_page_for_missing_addresses_looks_for_a_renamed_picture
+    files = build
+    assert_includes files["404.html"], 'data-files="https://files.example.de" data-api="/api"'
+    refute files.key?("~/index.html")
+    refute files.key?("mein/index.html")
+    assert_includes files["404.html"], "data-missing"
+    assert_match(%r{<script type="module" src="/assets/moved\.js\?v=\d+"></script>}, files["404.html"])
+  end
 
   def test_the_site_lists_where_each_picture_page_is_for_the_page_of_a_person
     photo("01dddddddddddddddddddddd01")
     index = JSON.parse(build["photos.json"])
-    assert_match %r{\A/lichterfest-2026/bild-01[^/]*/\z}, index["01dddddddddddddddddddddd01"]
+    assert_match %r{\A/album/lichterfest-2026/bild-01[^/]*/\z}, index["01dddddddddddddddddddddd01"]
   end
 
   def test_a_picture_is_credited_to_its_owner_when_uploaded_and_nobody_else_is_named
     photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"])
-    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
-    assert(pages.any? { |p| p.include?('href="https://ich.schnackenburg.de/anna/"') })
+    pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
+    assert(pages.any? { |p| p.include?(%q(href="/~/anna/")) })
   end
 
   def test_the_owner_of_a_picture_that_was_not_uploaded_is_no_maker
     photo("01dddddddddddddddddddddd01", "owner" => ANNA)
-    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
+    pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     refute(pages.any? { |p| p.include?("/anna/") })
   end
 
   def test_the_credit_of_a_picture_comes_before_its_owner
     photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"], "credit" => "© Jemand")
-    pages = build.select { |k, _| k.start_with?("lichterfest-2026/bild-") }.values
+    pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?("© Jemand") })
     refute(pages.any? { |p| p.include?("/anna/") })
   end

@@ -50,3 +50,13 @@ export const grow = (area) => {
   area.style.height = 'auto'
   area.style.height = `${area.scrollHeight}px`
 }
+
+/** A picture shown large over the page; a click or Escape closes it. */
+export function enlarge(src) {
+  const image = el('img', { src, alt: '' })
+  const dialog = el('dialog', { className: 'lightbox' }, image)
+  dialog.addEventListener('click', () => dialog.close())
+  dialog.addEventListener('close', () => dialog.remove())
+  document.body.append(dialog)
+  dialog.showModal()
+}

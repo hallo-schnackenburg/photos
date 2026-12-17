@@ -66,20 +66,26 @@ module Photos
   end
 
   Album = Struct.new(:id, :name, :slug, :photos, :folder, keyword_init: true) do
-    def url = "/#{slug}/"
+    def url = "/album/#{slug}/"
     def cover = photos.first
     def date = photos.map { |p| p["date"].to_s }.max.to_s
   end
 
+  # A person with pictures: the page /~/<handle>/ shows all of them. Only a person with a handle has a page (the handle is the account name).
+  Person = Struct.new(:id, :handle, :name, :photos, keyword_init: true) do
+    def url = "/~/#{handle}/"
+  end
+
   # Loads the data repository and derives what the pages need. Nothing here is stored back.
   class Data
-    attr_reader :config, :albums, :photos
+    attr_reader :config, :albums, :photos, :people
 
     def initialize(config)
       @config = config
       @by_id = {}
       load_records
       build_albums
+      build_people
     end
 
     def [](id) = @by_id[id]
@@ -117,6 +123,15 @@ module Photos
       return unless record["type"] == "person" && record["profile"] == true && record["handle"]
       "#{config.me_base_url}/#{record["handle"]}/"
     end
+
+    # The handle of a person if it can stand in an address.
+    def self.handle(record)
+      handle = record["handle"].to_s
+      record["type"] == "person" && handle.match?(/\A[a-z0-9][a-z0-9-]*\z/) ? handle : nil
+    end
+
+    # The page of a person, if there is one.
+    def person_url(record) = (handle = Data.handle(record)) && "/~/#{handle}/"
 
     def label(record) = record["title"] || record["name"] || record["id"]
 
@@ -169,10 +184,24 @@ module Photos
           slug = "#{slug}-#{taken.size}" if taken.include?(slug)
           taken << slug
           photo["album"] = album
-          photo["url"]   = "/#{album.slug}/#{slug}/"
+          photo["url"]   = "#{album.url}#{slug}/"
         end
       end
     end
+
+    def build_people
+      found = {}
+      @photos.each do |photo|
+        makers(photo).each do |maker|
+          handle = Data.handle(maker) or next
+          person = (found[handle] ||= Person.new(id: maker["id"], handle: handle, name: label(maker), photos: []))
+          person.photos << photo unless person.photos.include?(photo)
+        end
+      end
+      found.each_value { |person| person.photos = person.photos.sort_by { |p| [p["date"].to_s, p["title"].to_s] }.reverse }
+      @people = found.values.sort_by(&:handle)
+    end
+
 
     # The album a picture lies in (its parent), if the parent is an album.
     def album_of(photo)
@@ -273,7 +302,12 @@ module Photos
       @data.photos.each do |photo|
         page(photo["url"], "photo", title: @data.label(photo), photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
-      page("/mein/", "mine", title: "Meine Fotos", noindex: true, sitemap: false)
+      @data.people.each do |person|
+        count = person.photos.size == 1 ? "1 Foto" : "#{person.photos.size} Fotos"
+        page(person.url, "person", title: person.name, person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
+      end
+      # For the 404 page: where the albums are (the old addresses lead there).
+        write("albums.json", JSON.generate(@data.albums.map(&:slug)))
       # For the page of a person: where the page of each picture is (the pictures that are not built yet have none).
       write("photos.json", JSON.generate(@data.photos.to_h { |p| [p["id"], p["url"]] }))
       page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)

@@ -34,16 +34,24 @@ Layout:
 
 ## Adressen
 
-Ein Foto liegt unter `/<album>/<titel>-<id-ende>/`; die letzten sechs Zeichen der ID bleiben im Slug, auch wenn der Titel sich ändert. Die alte Adresse eines umbenannten Fotos
-ergibt 404; die Seite `404.html` (`assets/moved.js`) sucht dann in `photos.json` die ID mit diesem Ende und leitet auf die neue Adresse weiter. Albumadressen haben kein ID-Ende.
+```
+/                                      Startseite
+/album/<album>/                        Album
+/album/<album>/<titel>-<id-ende>/      Foto im Album
+/~/<handle>/                           Seite einer Person: alle ihre Fotos (nur Personen mit Handle)
+/hochladen/#<Schlüssel>                Upload
+```
+
+Die letzten sechs Zeichen der ID bleiben im Foto-Slug, auch wenn der Titel sich ändert. Alte Adressen ergeben 404; die Seite `404.html` (`assets/moved.js`) leitet weiter: `/<album>/` (frühere Adresse) über `albums.json`, ein umbenanntes Foto über `photos.json` (ID mit diesem Ende). Die eigene Seite `/~/<handle>/` einer angemeldeten Person, die noch nicht gebaut ist, zeigt dieselbe 404-Seite als leere Personenseite (mit den noch nicht gebauten Fotos, siehe unten).
 
 ## Hochladen, Anmeldung und „Meine Fotos“
 
 `/hochladen/#<Schlüssel>` (`assets/upload.js`) ist die Seite zum Upload-Link eines Albums: Wer den Link hat, lädt Fotos in dieses Album, ohne Konto (Prüfsumme und Vorschaubilder im Browser, Dateien
-direkt in den Speicher, danach `/api/photos/album/*`). Der Browser merkt sich ein Geheimnis für seine Uploads; mit „Als Meine Fotos speichern“ meldet man sich an, und `/mein/` (`assets/mine.js`)
-übernimmt die Bilder des Browsers. Dort ändert und löscht man seine eigenen Fotos. Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist.
+direkt in den Speicher, danach `/api/photos/album/*`). Der Browser merkt sich ein Geheimnis für seine Uploads; mit „Anmelden und diese Fotos als meine Fotos speichern“ meldet man sich an; danach übernimmt `assets/account.js` (auf jeder Seite, einmal) die Bilder des Browsers. Auf der eigenen Seite (`assets/person.js`) stehen neben den gebauten Fotos oben die noch nicht gebauten: sofort aus dem Speicher des Browsers (`assets/store.js`), danach mit dem Worker abgeglichen. Auf der Seite eines Fotos ändert und löscht man seine eigenen Fotos. Der Kopf jeder Seite fragt per Script (`assets/account.js`) den Dienst `id` (`ID_BASE_URL`), wer angemeldet ist.
 Die Funktion `functions/api` leitet `/api` an den Worker des Editors weiter (`wrangler.<umgebung>.toml`, wird vom Workflow nach `wrangler.toml` kopiert). Einrichtung und Links der Alben:
 `editor/doc/einrichtung.md`, Abschnitt „Fotos hochladen“.
 Auf der Upload-Seite öffnet ein Klick auf ein Foto die Großansicht; das (x) nimmt ein Foto wieder heraus (`POST /api/photos/album/remove`), aber nur, wenn es dieser Browser oder diese angemeldete Person hochgeladen hat.
 
 `bin/serve` listens on all addresses, so a phone in the same network can open `http://<ip of the machine>:4001`: the pages the server hands out then name that machine instead of `localhost` for the sign-in service, and `/api` calls are passed on to the Worker as if they came from `localhost`. Start the sign-in service with `npm run local` in `id` (it listens on all addresses too).
+
+Die Fotoreihen (`ul.rows`) legt `assets/layout.js` aus, nach Flickrs Verfahren (justified-layout): Eine Zeile nimmt Fotos, bis ihre Höhe innerhalb von ±25 % der Zielhöhe liegt (`--row-height` in `style/components.css`, 13rem, mobil 8rem); passt das nächste Foto nicht mehr, gilt das nähere von „mit“ und „ohne“. Die letzte, nicht füllbare Zeile hat die Höhe der Zeile darüber und steht links. `assets/rows.js` wendet das vor dem ersten Zeichnen und bei jeder Größenänderung auf die Listen an; ohne Script bleibt die reine CSS-Ansicht. Die Testmatrix (Breiten × Zielhöhen × Abstände × Fotomengen und -formen, rund 9000 Fälle) läuft mit `node --test test/layout.test.mjs`.

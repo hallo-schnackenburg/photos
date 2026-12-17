@@ -1,0 +1,7 @@
+<a class="back" href="/">← Alle Alben</a>
+<h1 class="title"><%= h person.name %></h1>
+<p class="subtitle" data-count="<%= person.photos.size %>"><%= photos_count(person.photos.size) %></p>
+<div id="person" data-handle="<%= h person.handle %>" data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api">
+<%= render "_grid", photos: person.photos %>
+</div>
+<script type="module" src="<%= asset("person.js") %>"></script>

@@ -6,7 +6,7 @@ main { padding-top: 1rem; padding-bottom: 3rem; }
 
 .albums { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 .albums a { display: block; color: inherit; text-decoration: none; }
-.albums img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--tile); }
+.albums img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); background: var(--tile); }
 .album-name { display: block; margin-top: 0.5rem; font: 600 1.1rem var(--font-head); letter-spacing: -0.01em; }
 
 /* The page of an upload link: one loud thing (the name of the album, large and tight), one action (the amber button), the pictures. */
@@ -41,27 +41,29 @@ dialog.lightbox img { max-width: 96vw; max-height: 94dvh; object-fit: contain; b
 .tiles-foot { margin: 1.2rem 0 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
 .tiles-foot[hidden], .upload-signin[hidden] { display: none; }
 .upload-signin { margin: 1rem 0 0; text-align: center; }
-.upload-signin a { display: block; max-width: 22rem; margin: 0 auto; padding: 0.65rem 1.3rem; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: 24px; color: var(--text); font-size: 0.95rem; line-height: 1.35; text-decoration: none; }
+.upload-signin a { display: block; max-width: 22rem; margin: 0 auto; padding: 0.65rem 1.3rem; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: var(--radius-pill); color: var(--text); font-size: 0.95rem; line-height: 1.35; text-decoration: none; }
 @media (hover: hover) { .upload-signin a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } }
-body.dropping::after { content: ''; position: fixed; inset: 8px; border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; }
+body.dropping::after { content: ''; position: fixed; inset: 8px; border: 2px solid var(--accent); border-radius: var(--radius); pointer-events: none; }
 
 /* The page of a picture: the picture on a white panel, the details on another, on the light grey ground. */
 body.page-photo { background: var(--ground); }
 body.page-photo .site-header .wrap { max-width: none; padding-left: var(--edge); padding-right: var(--edge); }
 .full { padding: 0; }
-.viewer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: var(--edge); height: calc(100dvh - 4.2rem); min-height: 30rem; padding: 0 var(--edge) var(--edge); }
-.stage { position: relative; min-height: 0; border-radius: var(--radius-panel); background: var(--surface); }
-.stage .back { position: absolute; top: 1rem; left: 1.2rem; z-index: 1; }
-/* The picture, as large as the panel allows, below the back link; the steps lie on it at half its height. */
-.frame { position: absolute; inset: 3.4rem 1.2rem 1.2rem; display: grid; place-items: center; }
-.frame img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; width: auto; height: auto; border-radius: var(--radius); }
-.step { position: absolute; top: 50%; width: 2.6rem; height: 2.6rem; margin-top: -1.3rem; border-radius: 50%; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); z-index: 1; }
+.viewer { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; grid-template-rows: auto minmax(0, 1fr); gap: 0.75rem var(--edge); height: calc(100dvh - 4.2rem); min-height: 30rem; padding: 0 var(--edge) var(--edge); }
+/* The picture fills the panel without being cut; where its shape leaves room, a blurred, darkened copy of it lies behind. */
+.stage { position: relative; grid-column: 1; grid-row: 2; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; overflow: hidden; border-radius: var(--radius-panel); background: var(--surface); }
+.viewer > .back { grid-column: 1; grid-row: 1; justify-self: start; padding: 0; line-height: 1.2; margin-top: -0.5rem; }
+.frame { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.frame::before { content: ''; position: absolute; inset: -2rem; background: var(--photo) center / cover; filter: blur(28px) brightness(0.55); }
+.frame img { position: relative; grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
+.step { position: absolute; top: 50%; width: 2.6rem; height: 2.6rem; margin-top: -1.3rem; border-radius: 50%; background: color-mix(in srgb, var(--surface) 55%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); z-index: 1; }
 .step.prev { left: 0.7rem; }
 .step.next { right: 0.7rem; }
+@media (hover: hover) { .step:hover { background: color-mix(in srgb, var(--surface) 80%, transparent); } }
 .step::before { content: ''; position: absolute; top: 50%; left: 50%; width: 0.6rem; height: 0.6rem; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); }
 .step.prev::before { transform: translate(-30%, -50%) rotate(135deg); }
 .step.next::before { transform: translate(-70%, -50%) rotate(-45deg); }
-.side { min-height: 0; overflow: auto; padding: 1.6rem; border-radius: var(--radius-panel); background: var(--surface); }
+.side { grid-column: 2; grid-row: 2; min-height: 0; overflow: auto; padding: 1.6rem; border-radius: var(--radius-panel); background: var(--surface); }
 .side h1 { margin: 0 0 0.6rem; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; }
 .side p.caption { margin: 0; white-space: pre-wrap; color: color-mix(in srgb, var(--text) 80%, transparent); }
 textarea.edit.title { font: 600 1.5rem/1.25 var(--font-head); letter-spacing: -0.015em; }
@@ -70,8 +72,9 @@ textarea.edit.title { font: 600 1.5rem/1.25 var(--font-head); letter-spacing: -0
 .owner[hidden] { display: none; }
 @media (max-width: 52rem) {
   .viewer { display: block; height: auto; min-height: 0; }
-  .stage { padding: 3.4rem 1.2rem 1.2rem; margin-bottom: var(--edge); }
-  .frame { position: relative; inset: auto; display: block; }
-  .frame img { display: block; margin: 0 auto; max-height: 70dvh; }
+  .viewer > .back { display: block; margin: 0 0 0.1rem; }
+  .stage { margin-bottom: var(--edge); }
+  .frame { position: relative; display: block; }
+  .frame img { display: block; height: auto; max-height: 70dvh; }
   .side { overflow: visible; }
 }

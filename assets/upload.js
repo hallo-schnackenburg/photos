@@ -1,6 +1,6 @@
 // The page of an upload link: anybody who has the link adds pictures to the album, without an account. The link is /hochladen/#<token>;
 // the token stays in the fragment, so it never goes to a server by itself. Talks to /api/photos/album/* (the Worker) and to the bucket.
-import { ask } from './ui.js'
+import { ask, enlarge } from './ui.js'
 
 const root = document.getElementById('upload')
 const { id: ID, api: API, files: FILES } = root.dataset
@@ -214,15 +214,6 @@ async function keepAwake() {
 const leaving = (event) => event.preventDefault()
 
 /** A picture in large, on the dark ground; a click or Escape closes it. */
-function enlarge(src) {
-  const image = el('img', { src, alt: '' })
-  const dialog = el('dialog', { className: 'lightbox' }, image)
-  dialog.addEventListener('click', () => dialog.close())
-  dialog.addEventListener('close', () => dialog.remove())
-  document.body.append(dialog)
-  dialog.showModal()
-}
-
 /** A tile whose picture is entered: it opens large on a click, and the (x) takes the picture out again (after a question). */
 function settle(tile, { id, source, later }) {
   tile.classList.remove('pending')
@@ -355,7 +346,7 @@ async function start() {
   earlier = before.length
   loaded = true
   canSignIn = !(await signedIn())
-  signin.append(el('a', { href: `${ID}/?return=${encodeURIComponent(`${location.origin}/mein/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
+  signin.append(el('a', { href: `${ID}/?return=${encodeURIComponent(`${location.origin}/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
   refresh()
 }
 
