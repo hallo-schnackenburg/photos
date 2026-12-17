@@ -20,6 +20,9 @@
 <% if page[:image] -%>
   <meta property="og:image" content="<%= h page[:image] %>">
 <% end -%>
+<% icon = "photos#{'-dev' if config.noindex}" -%>
+  <link rel="icon" type="image/svg+xml" href="<%= asset("shared/icons/#{icon}.svg") %>">
+  <link rel="apple-touch-icon" href="<%= asset("shared/icons/#{icon}.png") %>">
   <link rel="stylesheet" href="<%= asset("style.css") %>">
   <script src="<%= asset("layout.js") %>"></script>
   <script src="<%= asset("rows.js") %>"></script>

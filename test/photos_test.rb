@@ -231,4 +231,15 @@ class PhotosTest < Minitest::Test
     assert(pages.any? { |p| p.include?("© Jemand") })
     refute(pages.any? { |p| p.include?("/anna/") })
   end
+  def test_favicon_is_green_and_grey_for_test_deployments
+    photo("01dddddddddddddddddddddd01")
+    { nil => "photos.svg", "1" => "photos-dev.svg" }.each do |flag, icon|
+      config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => flag)
+      config.instance_variable_set(:@out_dir, @out)
+      capture_io { Photos::Builder.new(config).call }
+      assert_match %r{<link rel="icon" type="image/svg\+xml" href="/assets/shared/icons/#{Regexp.escape(icon)}\?v=\d+">}, File.read(File.join(@out, "index.html"))
+    end
+    %w[photos.svg photos.png photos-dev.svg photos-dev.png].each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", "shared", "icons", f)), f }
+  end
+
 end

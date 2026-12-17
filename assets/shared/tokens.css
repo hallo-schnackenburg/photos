@@ -15,6 +15,11 @@
   --action: #f2ad2b;       /* the one loud colour: the amber of the lanterns, only for the main action */
   --on-action: #1d1404;
   --danger: #a12a2a;
+  /* the colours of the town's logo (sampled from it); the favicons use the green */
+  --brand-green: #94b539;
+  --brand-brick: #c36640;
+  --brand-navy: #30365c;
+  --brand-slate: #566082;
   /* type */
   --font-body: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-head: var(--font-body);

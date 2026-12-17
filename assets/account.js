@@ -37,7 +37,6 @@ if (id) {
       if (me?.handle && !photos) claim(me)
       if (!nav) return
       if (!me) return nav.replaceChildren(link('Anmelden', `${id}/?return=${back}`))
-      if (!me.handle || !me.name) return nav.replaceChildren(link('Name wählen', `${id}/handle?return=${back}`))
       const out = Object.assign(document.createElement('button'), { textContent: 'Abmelden', type: 'button' })
       out.addEventListener('click', () => (localStorage.removeItem('photos-mine'), fetch(`${id}/logout`, { method: 'POST', credentials: 'include' }).finally(() => location.reload())))
       const here = location.pathname.startsWith(`/~/${me.handle}/`)
