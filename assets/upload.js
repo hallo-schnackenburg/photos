@@ -1,15 +1,13 @@
 // The page of an upload link: anybody who has the link adds pictures to the album, without an account. The link is /hochladen/#<token>;
 // the token stays in the fragment, so it never goes to a server by itself. Talks to /api/photos/album/* (the Worker) and to the bucket.
 import { ask, enlarge } from './ui.js'
+import { TYPES, prepare, retrying, storeFiles } from './uploader.js'
 
 const root = document.getElementById('upload')
 const { id: ID, api: API, files: FILES } = root.dataset
-const MAX_BYTES = 40 * 1024 * 1024
-const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 const BATCH = 20
 // The pictures are entered in groups while the upload runs, so a broken connection loses only the last few.
 const FLUSH = 5
-const RETRIES = 3
 const TOKEN = decodeURIComponent(location.hash.slice(1))
 const KEY = 'photos-batch'
 // How many pictures this browser had the last time: so the page can hold the room for them while it loads.
@@ -52,72 +50,7 @@ async function api(path, body) {
   return data
 }
 
-// --- what the browser can do with a picture before it goes up: hash it, make the small versions ---
-const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('')
-const sha256 = async (blob) => hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))
-const dir = (sha) => `files/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}`
-
-async function scaled(bitmap, longest) {
-  const factor = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
-  const width = Math.max(1, Math.round(bitmap.width * factor))
-  const height = Math.max(1, Math.round(bitmap.height * factor))
-  const canvas = Object.assign(document.createElement('canvas'), { width, height })
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height)
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
-  return { blob, width, height }
-}
-
-/** The type of a file: as the browser says, else by its name (some phones give no type). */
-const typeOf = (file) => (TYPES[file.type] ? file.type : { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[file.name.split('.').pop().toLowerCase()] || file.type)
-
-async function prepare(file) {
-  const mime = typeOf(file)
-  const ext = TYPES[mime]
-  if (!ext) throw new Error(`„${file.name}“: nur JPEG, PNG und WebP.`)
-  if (file.size > MAX_BYTES) throw new Error(`„${file.name}“ ist größer als 40 MB.`)
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(`„${file.name}“ lässt sich nicht lesen.`)
-  })
-  const sha = await sha256(file)
-  const entry = { original_name: file.name, sha256: sha, mime, bytes: file.size, width: bitmap.width, height: bitmap.height, variants: [] }
-  const uploads = [{ path: `${dir(sha)}/original.${ext}`, blob: file, mime }]
-  const longest = Math.max(bitmap.width, bitmap.height)
-  for (const [kind, size] of [['preview', 400], ['web', 2000]]) {
-    if (longest <= size) continue
-    const small = await scaled(bitmap, size)
-    const hash = await sha256(small.blob)
-    entry.variants.push({ kind, sha256: hash, bytes: small.blob.size, width: small.width, height: small.height })
-    uploads.push({ path: `${dir(sha)}/${kind}-${size}.${hash.slice(0, 12)}.jpg`, blob: small.blob, mime: 'image/jpeg' })
-  }
-  bitmap.close?.()
-  // What is shown below once the picture is up: the small version, else the picture itself.
-  const thumb = (uploads.find((u) => u.path.includes('/preview-')) ?? uploads[0]).blob
-  return { entry, uploads, thumb }
-}
-
-/** A step that fails on a weak connection is tried again, a little later each time. */
-async function retrying(step) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await step()
-    } catch (error) {
-      if (attempt >= RETRIES || (error.status && error.status < 500)) throw error
-      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt))
-    }
-  }
-}
-
-async function store({ uploads }) {
-  const plan = await retrying(() => api('/photos/album/files', { files: uploads.map((u) => ({ path: u.path, mime: u.mime, bytes: u.blob.size })) }))
-  for (const [i, answer] of plan.files.entries()) {
-    if (answer.conflict) throw new Error('Eine Datei ist im Speicher anders vorhanden.')
-    if (answer.exists) continue
-    await retrying(async () => {
-      const put = await fetch(answer.url, { method: 'PUT', headers: answer.headers, body: uploads[i].blob })
-      if (!put.ok) throw Object.assign(new Error('Hochladen fehlgeschlagen.'), { status: put.status })
-    })
-  }
-}
+const store = (prepared) => storeFiles(prepared, (files) => api('/photos/album/files', { files }))
 
 /** Asks whether the person has the rights; resolves to true on "Ok". */
 function confirmRights() {

@@ -4,6 +4,7 @@ require "erb"
 require "fileutils"
 require "json"
 require "set"
+require "shellwords"
 require "yaml"
 
 # The photos of Schnackenburg: albums and their pictures, from the data repository. An album is a folder of objects of the subtype album
@@ -257,6 +258,17 @@ module Photos
       end.join(", ")
     end
 
+    # The note under every page: when it was built, from which code and which data commit (as far as git knows them).
+    def build_stamp
+      @@build_stamp ||= begin
+        commit = ->(dir) { (`git -C #{dir.to_s.shellescape} rev-parse --short=7 HEAD 2>/dev/null`.strip.then { |c| c.empty? ? nil : c }) }
+        ENV["TZ"] ||= "Europe/Berlin"
+        time = Time.now
+        stamp = ["Gebaut am #{time.strftime("%d.%m.%Y, %H:%M")}", "Code #{commit.(ROOT) || "unbekannt"}", "Daten #{commit.(config.data_dir) || "unbekannt"}"]
+        stamp.join(" · ")
+      end
+    end
+
     def photos_count(n) = n == 1 ? "1 Foto" : "#{n} Fotos"
 
     def absolute(url) = "#{config.base_url}#{url}"
@@ -310,6 +322,8 @@ module Photos
         write("albums.json", JSON.generate(@data.albums.map(&:slug)))
       # For the page of a person: where the page of each picture is (the pictures that are not built yet have none).
       write("photos.json", JSON.generate(@data.photos.to_h { |p| [p["id"], p["url"]] }))
+      # The page of a picture that is not built yet: the browser fills it from its own store (pending-early.js); once the picture is built it leads on.
+      page("/foto/", "pending", title: "Foto", noindex: true, sitemap: false, back: ["/", "Alle Alben"])
       page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)
       page("/404.html", "not_found", title: "Seite nicht gefunden", back: ["/", "Alle Alben"], file: "404.html", sitemap: false)
 

@@ -1,0 +1,22 @@
+<div class="viewer" data-photo="" data-id="<%= h config.id_base_url %>" data-api="/api" data-album="/" data-album-name="Alle Alben" data-files="<%= h config.files_base_url %>" data-licenses="<%= h licenses_json %>">
+  <section class="stage">
+    <div class="frame">
+      <img alt="">
+    </div>
+  </section>
+  <aside class="side">
+    <h1 data-field="title"></h1>
+    <p class="caption" data-field="caption" hidden></p>
+    <dl class="facts">
+      <dt>Foto</dt><dd data-field="by"></dd>
+      <dt>Lizenz</dt><dd data-field="license"></dd>
+    </dl>
+    <div class="owner" hidden>
+      <button type="button" class="button button--secondary" data-act="edit">Bearbeiten</button>
+      <button type="button" class="button button--danger-soft" data-act="remove">Foto löschen</button>
+    </div>
+  </aside>
+</div>
+<script src="<%= asset("pending-early.js") %>"></script>
+<script src="<%= asset("photo-early.js") %>"></script>
+<script type="module" src="<%= asset("photo.js") %>"></script>

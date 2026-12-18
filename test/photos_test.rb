@@ -34,8 +34,8 @@ class PhotosTest < Minitest::Test
                            "files" => [{ "role" => "main", "path" => "files/#{id[-2..]}/original.jpg" }] }.merge(license ? { "license" => license } : {}).merge(fields.transform_keys(&:to_s)))
   end
 
-  def build
-    env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://files.example.de", "BASE_URL" => "https://f.example.de", "NOINDEX" => nil }
+  def build(extra = {})
+    env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://files.example.de", "BASE_URL" => "https://f.example.de", "NOINDEX" => nil }.merge(extra)
     config = Photos::Config.new(env)
     config.instance_variable_set(:@out_dir, @out)
     capture_io { Photos::Builder.new(config).call }
@@ -91,6 +91,20 @@ class PhotosTest < Minitest::Test
     refute files.key?("~/carl/index.html")
   end
 
+  def test_every_page_but_those_of_production_say_when_it_was_built_and_from_which_code_and_data
+    page = build("NOINDEX" => "1")["foto/index.html"]
+    assert_includes page, "build-toggle"
+    assert_match(/Gebaut am \d\d\.\d\d\.\d{4}, \d\d:\d\d · Code \w+ · Daten \w+/, page)
+    refute_includes build["foto/index.html"], "build-toggle"
+  end
+
+  def test_there_is_a_page_for_pictures_that_are_not_built_yet
+    page = build["foto/index.html"]
+    assert_includes page, "pending-early.js"
+    assert_includes page, 'data-files="https://files.example.de"'
+    assert_includes page, "noindex"
+  end
+
   def test_every_person_with_a_handle_has_a_page_with_their_pictures_newest_first
     photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] }, "date" => "2026-11-01")
     photo("01dddddddddddddddddddddd02", "origin" => { "by" => [ANNA] }, "date" => "2026-11-28")
@@ -98,8 +112,9 @@ class PhotosTest < Minitest::Test
     files = build
     page = files["~/anna/index.html"]
     assert_includes page, "Anna Beispiel"
+    assert_includes page, 'class="title-actions"'
     assert_includes page, '<p class="subtitle" data-count="2">2 Fotos</p>'
-    assert_includes page, '<div id="person" data-handle="anna"'
+    assert_includes page, '<div id="person" data-handle="anna" data-name="Anna Beispiel"'
     assert_equal %w[01dddddddddddddddddddddd02 01dddddddddddddddddddddd01], page.scan(/<li data-id="(\w+)"/).flatten
     assert_includes files["~/bert/index.html"], '<p class="subtitle" data-count="1">1 Foto</p>'
     assert_includes files["sitemap.xml"], "/~/anna/"

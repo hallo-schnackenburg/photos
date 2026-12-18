@@ -10,6 +10,15 @@ const { photo: ID, id: IDBASE, api: API, album: ALBUM, albumName: ALBUM_NAME } =
 /** The handle of the signed-in person as this browser knows it (see store.js). */
 const mineHandle = () => load()?.handle
 
+/** The name of the person whose page it was (kept by that page); the handle only when it is not known. */
+function personName(handle) {
+  try {
+    return sessionStorage.getItem(`photos-person:${handle}`) || handle
+  } catch {
+    return handle
+  }
+}
+
 /** Where the person came from, so the back button leads there: the own page, the start page or the album, kept across the steps from picture to picture. */
 function origin() {
   const key = 'photos-origin'
@@ -20,7 +29,7 @@ function origin() {
   } catch {}
   const parts = (ref || '').split('/').filter(Boolean)
   let found
-  if (parts[0] === '~' && parts.length === 2) found = { href: ref, label: parts[1] === mineHandle() ? 'Meine Fotos' : parts[1] }
+  if (parts[0] === '~' && parts.length === 2) found = { href: ref, label: parts[1] === mineHandle() ? 'Meine Fotos' : personName(parts[1]) }
   else if (ref === '/') found = { href: '/', label: 'Alle Alben' }
   else if (ref === ALBUM) found = fallback
   else if ((parts[0] === 'album' && parts.length === 3) || ref === location.pathname) {
