@@ -23,7 +23,7 @@
       <dt>Foto</dt>
       <dd>
 <% if makers.any? -%>
-<%= makers.map { |m| (url = data.person_url(m) || data.profile_url(m)) ? %(<a class="chip" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="chip">#{h data.label(m)}</span>) }.join %>
+<%= makers.map { |m| (url = data.person_url(m)) ? %(<a class="chip" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="chip">#{h data.label(m)}</span>) }.join %>
 <% else -%>
         <%= h credit(photo) %>
 <% end -%>

@@ -16,7 +16,6 @@ Settings (environment variables):
 | `CONTENTS_DIR`   | `../database/dev`                | data repo to read |
 | `FILES_BASE_URL` | – (required)                    | public base URL of the object storage, `https://<bucket>.<endpoint host>`; all images come from there |
 | `BASE_URL`       | `https://fotos.schnackenburg.de` | canonical URLs, sitemap |
-| `ME_BASE_URL`   | `https://ich.schnackenburg.de`   | where the profiles of the photographers live (a service of its own); a maker links there only if the person has `profile: true` and a `handle` |
 | `SITE_NAME`      | `Schnackenburg Fotos`            | title |
 | `NOINDEX`        | –                               | `1`: not for search engines; the build workflow sets it for everything but the production data |
 

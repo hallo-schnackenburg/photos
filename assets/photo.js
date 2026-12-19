@@ -30,7 +30,7 @@ function origin() {
   const parts = (ref || '').split('/').filter(Boolean)
   let found
   if (parts[0] === '~' && parts.length === 2) found = { href: ref, label: parts[1] === mineHandle() ? 'Meine Fotos' : personName(parts[1]) }
-  else if (ref === '/') found = { href: '/', label: 'Alle Alben' }
+  else if (ref === '/') found = { href: '/', label: 'Alben' }
   else if (ref === ALBUM) found = fallback
   else if ((parts[0] === 'album' && parts.length === 3) || ref === location.pathname) {
     try {

@@ -38,7 +38,7 @@ module Photos
   ALL_RIGHTS = "all_rights".freeze
 
   class Config
-    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :me_base_url, :id_base_url, :site_name, :noindex
+    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :id_base_url, :site_name, :noindex
 
     def initialize(env = ENV)
       @data_dir = File.expand_path(env.fetch("CONTENTS_DIR", "../database/dev"), ROOT)
@@ -48,7 +48,6 @@ module Photos
       abort "FILES_BASE_URL is not set: the public base URL of the object storage (https://<bucket>.<endpoint host>). Images are only taken from there." if files.empty?
       @files_base_url = files.chomp("/")
       # The profiles of the photographers are a service of their own.
-      @me_base_url = env.fetch("ME_BASE_URL", "https://ich.schnackenburg.de").chomp("/")
       # The sign-in service: its address is where the header sends people to sign in, and where the pages ask who is signed in.
       @id_base_url = env.fetch("ID_BASE_URL", "https://id.schnackenburg.de").chomp("/")
       @site_name    = env.fetch("SITE_NAME", "Schnackenburg Fotos")
@@ -117,12 +116,6 @@ module Photos
       holder = self[photo["owner"]] if photo["owner"] && photo["credit"].to_s.empty? && Array(photo["tags"]).include?("_upload")
       return [holder] if holder
       []
-    end
-
-    # The address of the public profile of a maker, if the person has one (and agreed to it).
-    def profile_url(record)
-      return unless record["type"] == "person" && record["profile"] == true && record["handle"]
-      "#{config.me_base_url}/#{record["handle"]}/"
     end
 
     # The handle of a person if it can stand in an address.
@@ -309,23 +302,23 @@ module Photos
 
       page("/", "index", title: nil, description: "Fotos aus Schnackenburg an der Elbe: Alben, Veranstaltungen, Orte.", image: cover_image)
       @data.albums.each do |album|
-        page(album.url, "album", title: album.name, back: ["/", "Alle Alben"], album: album, description: "#{album.name}: #{album.photos.size == 1 ? "1 Foto" : "#{album.photos.size} Fotos"}.", image: @data.image_url(album.cover))
+        page(album.url, "album", title: album.name, back: ["/", "Alben"], album: album, description: "#{album.name}: #{album.photos.size == 1 ? "1 Foto" : "#{album.photos.size} Fotos"}.", image: @data.image_url(album.cover))
       end
       @data.photos.each do |photo|
         page(photo["url"], "photo", title: @data.label(photo), back: [photo["album"].url, photo["album"].name], photo: photo, description: photo["caption"] || "#{@data.label(photo)}, Foto aus Schnackenburg.", image: @data.image_url(photo))
       end
       @data.people.each do |person|
         count = person.photos.size == 1 ? "1 Foto" : "#{person.photos.size} Fotos"
-        page(person.url, "person", title: person.name, back: ["/", "Alle Alben"], person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
+        page(person.url, "person", title: person.name, back: ["/", "Alben"], person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
       end
       # For the 404 page: where the albums are (the old addresses lead there).
         write("albums.json", JSON.generate(@data.albums.map(&:slug)))
       # For the page of a person: where the page of each picture is (the pictures that are not built yet have none).
       write("photos.json", JSON.generate(@data.photos.to_h { |p| [p["id"], p["url"]] }))
       # The page of a picture that is not built yet: the browser fills it from its own store (pending-early.js); once the picture is built it leads on.
-      page("/foto/", "pending", title: "Foto", noindex: true, sitemap: false, back: ["/", "Alle Alben"])
+      page("/foto/", "pending", title: "Foto", noindex: true, sitemap: false, back: ["/", "Alben"])
       page("/hochladen/", "upload", title: "Fotos hochladen", noindex: true, sitemap: false)
-      page("/404.html", "not_found", title: "Seite nicht gefunden", back: ["/", "Alle Alben"], file: "404.html", sitemap: false)
+      page("/404.html", "not_found", title: "Seite nicht gefunden", back: ["/", "Alben"], file: "404.html", sitemap: false)
 
       write("sitemap.xml", sitemap)
       write("robots.txt", @config.noindex ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\nSitemap: #{@config.base_url}/sitemap.xml\n")
