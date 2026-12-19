@@ -79,6 +79,7 @@ jobs:
           FILES_BASE_URL: ${{ vars.FILES_BASE_URL }}
           BASE_URL: ${{ vars.BASE_URL }}
           ID_BASE_URL: ${{ vars.ID_BASE_URL }}
+          PREVIEW: ${{ (inputs.branch != '' || (inputs.ref != '' && inputs.ref != 'main')) && 'yes' || '' }}
         run: |
           # Test deployments (everything but the production data) are not for search engines, and use the test sign-in.
           if [ "${SOURCE#*/}" != database-production ]; then export NOINDEX=1; fi
@@ -88,7 +89,11 @@ jobs:
           if [ "$env" = production ]; then domain=schnackenburg.de; else domain="$env.schnackenburg.de"; fi
           export BASE_URL="${BASE_URL:-https://fotos.$domain}"
           if [ -z "$ID_BASE_URL" ]; then
-            if [ "${SOURCE#*/}" = database-production ]; then export ID_BASE_URL=https://id.schnackenburg.de; else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
+            if [ "${SOURCE#*/}" = database-production ]; then export ID_BASE_URL=https://id.schnackenburg.de
+            # A preview (of a pull request of the code or of the data) is on <something>.pages.dev, where the cookie of the sign-in service does not
+            # work: it uses the sign-in of the Worker of dev (editor/worker/src/dev-login.ts), at the same origin.
+            elif [ -n "$PREVIEW" ]; then export ID_BASE_URL=/api/dev-id
+            else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
           fi
           bin/build
       - name: Publish
