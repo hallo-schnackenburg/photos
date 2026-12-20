@@ -6,8 +6,8 @@ compatibility_date = "2026-09-01"
 
 [[env.production.services]]
 binding = "API"
-service = "schnackenburg-worker-dev"
+service = "schnackenburg-api-worker-dev"
 
 [[env.preview.services]]
 binding = "API"
-service = "schnackenburg-worker-dev"
+service = "schnackenburg-api-worker-dev"

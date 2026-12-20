@@ -86,7 +86,7 @@ for_machine = lambda do |req, html|
   html.gsub("http://localhost:", "http://#{host}:").gsub("http%3A%2F%2Flocalhost%3A", "http%3A%2F%2F#{host}%3A")
 end
 
-# What the Pages Function does in Cloudflare: /api goes to the central Worker (npm run local:worker in editor), on the same address, on the same address.
+# What the Pages Function does in Cloudflare: /api goes to the api Worker (npm run local:api in editor), on the same address, on the same address.
 api = URI(ENV.fetch("API_URL", "http://localhost:8789"))
 server.mount_proc("/api") do |req, res|
   uri = URI("#{api}#{req.unparsed_uri}")
@@ -104,7 +104,7 @@ server.mount_proc("/api") do |req, res|
 rescue SystemCallError
   res.status = 502
   res.content_type = "application/json"
-  res.body = JSON.generate(error: "Der Worker ist nicht erreichbar (npm run local:worker in editor/worker).")
+  res.body = JSON.generate(error: "Der Worker ist nicht erreichbar (npm run local:api in editor).")
 end
 
 # The style folder, for looking at the style guide and for measuring pages: http://localhost:4001/__style/ and /__style/check.js (this server is not part of what goes online).

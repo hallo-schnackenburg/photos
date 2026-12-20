@@ -9,7 +9,7 @@
 #
 # Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID, and the variable FILES_BASE_URL (the public address of the
 # object storage, https://<bucket>.<endpoint host>); optionally the variables BASE_URL (the address of the site) and ID_BASE_URL (the sign-in service); without them the addresses follow the environment (fotos./id. + schnackenburg.de for production, + dev.schnackenburg.de for database-dev).
-# The pictures API (functions/api, wrangler.<environment>.toml) is bound to the central Worker of that environment (schnackenburg-worker-dev, ...): it has to be deployed first.
+# The pictures API (functions/api, wrangler.<environment>.toml) is bound to the api Worker of that environment (schnackenburg-api-worker-dev, ...): it has to be deployed first.
 
 name: build
 
@@ -91,7 +91,7 @@ jobs:
           if [ -z "$ID_BASE_URL" ]; then
             if [ "${SOURCE#*/}" = database-production ]; then export ID_BASE_URL=https://id.schnackenburg.de
             # A preview (of a pull request of the code or of the data) is on <something>.pages.dev, where the cookie of the sign-in service does not
-            # work: it uses the sign-in of the Worker of dev (editor/worker/src/dev-login.ts), at the same origin.
+            # work: it uses the sign-in of the Worker of dev (editor/api/src/dev-login.ts), at the same origin.
             elif [ -n "$PREVIEW" ]; then export ID_BASE_URL=/api/dev-id
             else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
           fi
