@@ -93,9 +93,13 @@ module Photos
     # The part of the type before the colon: "object:image" is an object, "folder:collection" a folder.
     def self.kind(record) = record["type"].to_s.split(":").first
 
-    # "folder:album", or a folder with the subtype album.
+    # The folder "Personen" holds an album per person (their own stream, editor/core/src/people.ts); those are no albums of this site.
+    PEOPLE_FOLDER_ID = "0000000000000000000000pers"
+
+    # "folder:album", or a folder with the subtype album; not the album of a person.
     def self.album?(record)
       return false unless kind(record) == "folder" && record["of"] == "object"
+      return false if record["parent"] == PEOPLE_FOLDER_ID
       record["type"] == "folder:album" || record["subtype"] == "album"
     end
 

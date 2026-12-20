@@ -132,7 +132,17 @@ class PhotosTest < Minitest::Test
     assert_includes build["index.html"], "Noch keine Fotos"
   end
 
-  def test_test_deployments_are_not_for_search_engines
+  def test_the_albums_of_people_are_not_shown
+    write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
+    write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Anna Beispiel")
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "tags" => ["_upload"])
+    files = build
+    refute_includes files.keys.join, "anna-beispiel"
+    refute files.values.join.include?("Im Stream")
+    assert_includes files["index.html"], "Noch keine Fotos"
+  end
+
+def test_test_deployments_are_not_for_search_engines
     photo("01dddddddddddddddddddddd01")
     env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => "1" }
     config = Photos::Config.new(env)
