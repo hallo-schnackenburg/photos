@@ -281,4 +281,12 @@ def test_test_deployments_are_not_for_search_engines
     end
     %w[gone.js removals.js].each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", f)), f }
   end
+  def test_page_views_are_counted_except_on_the_pages_behind_a_link
+    photo("01dddddddddddddddddddddd01")
+    files = build("WEB_ANALYTICS_TOKEN" => "0123456789abcdef0123456789abcdef")
+    assert_includes files["index.html"], %(data-cf-beacon='{"token": "0123456789abcdef0123456789abcdef"}')
+    refute_includes files["hochladen/index.html"], "cloudflareinsights", "the upload page has its secret in the address"
+    refute_includes files["foto/index.html"], "cloudflareinsights"
+    refute_includes build["index.html"], "cloudflareinsights"
+  end
 end

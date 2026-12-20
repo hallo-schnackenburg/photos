@@ -80,6 +80,7 @@ jobs:
           BASE_URL: ${{ vars.BASE_URL }}
           ID_BASE_URL: ${{ vars.ID_BASE_URL }}
           PREVIEW: ${{ (inputs.branch != '' || (inputs.ref != '' && inputs.ref != 'main')) && 'yes' || '' }}
+          WEB_ANALYTICS_TOKEN: ${{ vars.WEB_ANALYTICS_TOKEN }}
         run: |
           # Test deployments (everything but the production data) are not for search engines, and use the test sign-in.
           if [ "${SOURCE#*/}" != database-production ]; then export NOINDEX=1; fi
@@ -95,6 +96,10 @@ jobs:
             elif [ -n "$PREVIEW" ]; then export ID_BASE_URL=/api/dev-id
             else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
           fi
+          # Page views are counted (Cloudflare Web Analytics, no cookies) on the production site only, never in a preview; the token is the
+          # repository variable bin/infra apply sets (infra.yaml `analytics`).
+          if [ "${SOURCE#*/}" != database-production ] || [ -n "$PREVIEW" ]; then WEB_ANALYTICS_TOKEN=; fi
+          export WEB_ANALYTICS_TOKEN
           bin/build
       - name: Publish
         id: deploy

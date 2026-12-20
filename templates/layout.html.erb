@@ -52,5 +52,9 @@
   </footer>
 <% end -%>
   <script src="<%= asset("gone.js") %>"></script>
+<%# Pages for no one but the person who has the link (the upload page has its secret in the address) are not counted. -%>
+<% if config.analytics_token && !page[:noindex] -%>
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "<%= config.analytics_token %>"}'></script>
+<% end -%>
 </body>
 </html>
