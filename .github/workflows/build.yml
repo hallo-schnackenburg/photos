@@ -1,15 +1,15 @@
 # Builds the photo site (albums and pictures) from the data of a data repository and publishes it on Cloudflare Pages (project
-# schnackenburg-photos; schnackenburg-photos-dev, ... for the other environments). Started by the job `artifacts` of the data repository when its
+# schnackenburg-photos-production; schnackenburg-photos-dev, ... for the other environments). Started by the job `artifacts` of the data repository when its
 # index changed (the editor's consumers.yaml), for a pull request by its job `previews`, or by hand.
 #
-#   source  the data repository (owner/name); every one has its own Pages project (production: schnackenburg-photos, database-dev:
+#   source  the data repository (owner/name); every one has its own Pages project (database-production: schnackenburg-photos-production, database-dev:
 #           schnackenburg-photos-dev, ...), whose main branch is the site
 #   ref     `main`: the data of the main branch; `pr/<number>`: the data of the pull request, the address of its deployment is then put into a
 #           comment of the pull request
 #
 # Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID, and the variable FILES_BASE_URL (the public address of the
 # object storage, https://<bucket>.<endpoint host>); optionally the variables BASE_URL (the address of the site) and ID_BASE_URL (the sign-in service); without them the addresses follow the environment (fotos./id. + schnackenburg.de for production, + dev.schnackenburg.de for database-dev).
-# The pictures API (functions/api, wrangler.<environment>.toml) is bound to the Worker of the editor of that environment (contents-editor-worker-dev, ...): it has to be deployed first.
+# The pictures API (functions/api, wrangler.<environment>.toml) is bound to the central Worker of that environment (schnackenburg-worker-dev, ...): it has to be deployed first.
 
 name: build
 
@@ -109,10 +109,9 @@ jobs:
           fi
           name="${SOURCE#*/}"        # database-production, database-dev
           env="${name#database-}"    # production, dev
-          # Every environment has a Pages project of its own (schnackenburg-photos-dev, ...; production: schnackenburg-photos): a custom domain
+          # Every environment has a Pages project of its own (schnackenburg-photos-dev, ...; production: schnackenburg-photos-production): a custom domain
           # (fotos.dev.schnackenburg.de) can only point to the main branch of a project, and the sign-in cookie only goes to such a domain.
-          project=schnackenburg-photos
-          [ "$env" = production ] || project="schnackenburg-photos-$env"
+          project="schnackenburg-photos-$env"   # schnackenburg-photos-production, schnackenburg-photos-dev
           if [ "$REF" = main ]; then branch=main; else branch="pr-${REF#pr/}"; fi
           # The configuration of the environment (the service binding to its Worker) is what Pages reads as wrangler.toml.
           config="wrangler.$env.toml"; [ -f "$config" ] || config=wrangler.dev.toml
