@@ -1,8 +1,2 @@
-<div class="page-title">
-  <div class="title-row"><h1><%= h person.name %></h1><span class="title-actions"></span></div>
-  <p class="subtitle" data-count="<%= person.photos.size %>"><%= photos_count(person.photos.size) %></p>
-</div>
-<div id="person" data-handle="<%= h person.handle %>" data-name="<%= h person.name %>" data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api" class="page-body">
-<%= render "_grid", photos: person.photos %>
-</div>
+<%= render "_person", name: person.name, handle: person.handle, photos: person.photos %>
 <script type="module" src="<%= asset("person.js") %>"></script>

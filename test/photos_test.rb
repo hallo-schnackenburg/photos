@@ -223,6 +223,19 @@ def test_test_deployments_are_not_for_search_engines
     assert_equal 2, index.values.uniq.size
   end
 
+  def test_the_own_page_before_it_is_built_is_the_same_as_a_built_one
+    photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] })
+    files = build
+    own = files["404.html"][%r{<template data-own-page>(.*)</template>}m, 1]
+    built = files["~/anna/index.html"]
+    assert own, "the 404 page carries the own page"
+    %w[title-actions title-row subtitle].each { |c| assert_includes own, %(class="#{c}") }
+    assert_includes own, 'id="person"'
+    assert_includes own, '<ul class="rows">'
+    assert_equal built[%r{<div class="page-title">.*?<div id="person"[^>]*>}m].gsub(/>[^<]*</, "><").gsub(/data-(handle|name|count)="[^"]*"/, ""),
+                 own[%r{<div class="page-title">.*?<div id="person"[^>]*>}m].gsub(/>[^<]*</, "><").gsub(/data-(handle|name|count)="[^"]*"/, ""), "same markup apart from the person"
+  end
+
   def test_the_page_for_missing_addresses_looks_for_a_renamed_picture
     files = build
     assert_includes files["404.html"], 'data-files="https://files.example.de" data-api="/api"'

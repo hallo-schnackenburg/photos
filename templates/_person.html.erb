@@ -1,0 +1,7 @@
+<div class="page-title">
+  <div class="title-row"><h1><%= h name %></h1><span class="title-actions"></span></div>
+  <p class="subtitle" data-count="<%= photos.size %>"><%= photos_count(photos.size) %></p>
+</div>
+<div id="person" data-handle="<%= h handle %>" data-name="<%= h name %>" data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api" class="page-body">
+<%= render "_grid", photos: photos %>
+</div>

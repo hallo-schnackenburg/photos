@@ -1,7 +1,6 @@
 // 404 page: an address that was changed leads on to the new one. The own page that is not built yet (/~/<handle>/) is shown here, empty or with
 // the pictures that are not built (person.js). Albums used to lie at /<album>/ (now /album/<album>/), the old own page was /mein/,
 // and a picture that was renamed has a new address; the old one still ends with the last six characters of its id (looked up in photos.json).
-import { el } from './ui.js'
 
 const missing = document.querySelector('[data-missing]')
 const path = location.pathname.replace(/\/+$/, '')
@@ -11,18 +10,13 @@ const tail = segments[segments.length - 1]?.match(/-([0-9a-z]{6})$/)
 const json = (url) => fetch(url).then((response) => response.json())
 const go = (url) => location.replace(url)
 
-/** The page of the signed-in person, which has no built page yet: the same as a built one, without pictures (person.js adds the ones that are not built). */
+/** The page of the signed-in person, which has no built page yet: the same as a built one (the template of this page), without pictures (person.js
+ *  adds the ones that are not built). */
 function ownPage({ handle, name } = {}) {
-  const { id, files, api } = missing.dataset
+  const page = document.querySelector('template[data-own-page]').content.cloneNode(true)
   document.title = `${name || handle} – ${document.title.split(' – ').pop()}`
-  const page = el('div', {},
-    el('div', { className: 'page-title' },
-      el('h1', { textContent: name || handle }),
-      el('p', { className: 'subtitle', textContent: '0 Fotos' })),
-    el('div', { id: 'person', className: 'page-body' }, el('ul', { className: 'rows' })))
-  const person = page.querySelector('#person')
-  Object.assign(person.dataset, { handle, id, files, api })
-  page.querySelector('.subtitle').dataset.count = '0'
+  page.querySelector('h1').textContent = name || handle
+  Object.assign(page.querySelector('#person').dataset, { handle, name: name || handle })
   missing.replaceWith(page)
   return import('./person.js')
 }

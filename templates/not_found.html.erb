@@ -1,4 +1,6 @@
 <div data-missing data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api">
   <div class="page-title"><h1>Seite nicht gefunden</h1></div>
 </div>
+<%# The own page of the signed-in person before it is built (no pictures yet): the same as a built one, filled in by moved.js. -%>
+<template data-own-page><%= render "_person", name: "", handle: "", photos: [] %></template>
 <script type="module" src="<%= asset("moved.js") %>"></script>
