@@ -204,7 +204,7 @@ async function upload(files) {
     const tile = el('li', { className: 'tile pending' })
     grid.prepend(tile)
     try {
-      const prepared = await prepare(file)
+      const prepared = await prepare(file, OWNER)
       const url = URL.createObjectURL(prepared.thumb)
       tile.append(el('img', { src: url, alt: '', onload: () => URL.revokeObjectURL(url) }))
       await store(prepared)
@@ -221,8 +221,12 @@ async function upload(files) {
   say(failed.join(' '), failed.length > 0)
 }
 
+/** The person who is signed in, if somebody is: their pictures lie in their own folder. */
+let OWNER
+
 async function signedIn() {
   const me = await fetch(`${ID}/session`, { credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  OWNER = me?.handle ? me.sub : undefined
   return !!me?.handle
 }
 

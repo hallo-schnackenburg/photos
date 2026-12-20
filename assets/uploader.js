@@ -7,7 +7,8 @@ const RETRIES = 3
 // --- what the browser can do with a picture before it goes up: hash it, make the small versions ---
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('')
 export const sha256 = async (blob) => hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))
-const dir = (sha) => `files/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}`
+// The files of a person who is signed in lie in their own folder (theirs alone, so they can delete them at once); without a person in the shared one.
+const dir = (sha, owner) => (owner ? `files/${owner}/${sha}` : `files/${sha.slice(0, 2)}/${sha.slice(2, 4)}/${sha}`)
 
 async function scaled(bitmap, longest) {
   const factor = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
@@ -22,7 +23,8 @@ async function scaled(bitmap, longest) {
 /** The type of a file: as the browser says, else by its name (some phones give no type). */
 const typeOf = (file) => (TYPES[file.type] ? file.type : { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[file.name.split('.').pop().toLowerCase()] || file.type)
 
-export async function prepare(file) {
+/** `owner`: the account id of the person who is signed in, if somebody is. */
+export async function prepare(file, owner) {
   const mime = typeOf(file)
   const ext = TYPES[mime]
   if (!ext) throw new Error(`„${file.name}“: nur JPEG, PNG und WebP.`)
@@ -32,14 +34,14 @@ export async function prepare(file) {
   })
   const sha = await sha256(file)
   const entry = { original_name: file.name, sha256: sha, mime, bytes: file.size, width: bitmap.width, height: bitmap.height, variants: [] }
-  const uploads = [{ path: `${dir(sha)}/original.${ext}`, blob: file, mime }]
+  const uploads = [{ path: `${dir(sha, owner)}/original.${ext}`, blob: file, mime }]
   const longest = Math.max(bitmap.width, bitmap.height)
   for (const [kind, size] of [['preview', 400], ['web', 2000]]) {
     if (longest <= size) continue
     const small = await scaled(bitmap, size)
     const hash = await sha256(small.blob)
     entry.variants.push({ kind, sha256: hash, bytes: small.blob.size, width: small.width, height: small.height })
-    uploads.push({ path: `${dir(sha)}/${kind}-${size}.${hash.slice(0, 12)}.jpg`, blob: small.blob, mime: 'image/jpeg' })
+    uploads.push({ path: `${dir(sha, owner)}/${kind}-${size}.${hash.slice(0, 12)}.jpg`, blob: small.blob, mime: 'image/jpeg' })
   }
   bitmap.close?.()
   // What is shown below once the picture is up: the small version, else the picture itself.

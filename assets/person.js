@@ -1,7 +1,7 @@
 // The page of a person: the pictures that are built into the page. For the person who is signed in, the pictures that are not built yet are added at
 // the top: from this browser's own store at once (store.js), corrected with the Worker afterwards. They open large in place of a page of their own.
 import { el, ask, grow, worker, whoAmI } from './ui.js'
-import { TYPES, prepare, retrying, storeFiles } from './uploader.js'
+import { TYPES, prepare, retrying, sha256, storeFiles } from './uploader.js'
 import { load, save, put, removed } from './store.js'
 
 const root = document.getElementById('person')
@@ -73,14 +73,25 @@ const keepAwake = async () => {
   }
 }
 
-function compose(files) {
+/** The account id of the person whose page this is, once it is known that they are signed in here. */
+let OWNER
+
+async function compose(files) {
   document.querySelector('.compose')?.remove()
   const items = []
   const problems = []
+  // Every picture goes up once: what is among the person's pictures already (or twice in this lot) is left out.
+  const had = new Set(Object.values(load()?.pictures || {}).map((p) => p.sha256).filter(Boolean))
   for (const file of files) {
     const ok = TYPES[file.type] || /\.(jpe?g|png|webp)$/i.test(file.name)
-    if (ok) items.push({ file })
-    else problems.push(`„${file.name}“: nur JPEG, PNG und WebP.`)
+    if (!ok) {
+      problems.push(`„${file.name}“: nur JPEG, PNG und WebP.`)
+      continue
+    }
+    const sha = await sha256(file)
+    if (had.has(sha)) problems.push(`„${file.name}“: schon hochgeladen.`)
+    else items.push({ file })
+    had.add(sha)
   }
   const status = el('p', { className: 'status error', role: 'status', textContent: problems.join(' ') })
   if (items.length === 0) return document.querySelector('.page-title').after(el('div', { className: 'compose' }, status))
@@ -121,7 +132,7 @@ function compose(files) {
         group.forEach(({ item, prepared }, i) => {
           advance()
           const { entry, uploads } = prepared
-          put({ id: ids[i], title: item.title.value.trim() || entry.original_name.replace(/\.[^.]+$/, ''), caption: item.caption.value.trim() || undefined, license: 'cc_by', preview: pathOf(uploads, 'preview'), web: pathOf(uploads, 'web'), width: entry.width, height: entry.height })
+          put({ id: ids[i], sha256: entry.sha256, title: item.title.value.trim() || entry.original_name.replace(/\.[^.]+$/, ''), caption: item.caption.value.trim() || undefined, license: 'cc_by', preview: pathOf(uploads, 'preview'), web: pathOf(uploads, 'web'), width: entry.width, height: entry.height })
           item.node.remove()
           items.splice(items.indexOf(item), 1)
         })
@@ -144,7 +155,7 @@ function compose(files) {
       status.className = 'status'
       status.textContent = total > 1 ? `${++position} von ${total}` : ''
       try {
-        const prepared = await prepare(item.file)
+        const prepared = await prepare(item.file, OWNER)
         await storeFiles(prepared, (files) => call('POST', '/photos/files', { files }))
         advance()
         made.push({ item, prepared })
@@ -170,6 +181,7 @@ function compose(files) {
 whoAmI(ID).then((me) => {
   const slot = document.querySelector('.title-actions')
   if (!slot || me?.handle !== HANDLE) return
+  OWNER = me.sub
   const input = el('input', { type: 'file', accept: Object.keys(TYPES).join(','), multiple: true, hidden: true })
   input.addEventListener('change', () => {
     compose([...input.files])
