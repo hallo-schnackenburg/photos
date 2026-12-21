@@ -296,15 +296,15 @@ class PhotosTest < Minitest::Test
     assert(pages.any? { |p| p.include?("© Jemand") })
     refute(pages.any? { |p| p.include?("/anna/") })
   end
-  def test_favicon_is_green_and_grey_for_test_deployments
+  def test_favicon_has_the_colour_of_the_environment
     photo("01dddddddddddddddddddddd01")
-    { nil => "photos.svg", "1" => "photos-dev.svg" }.each do |flag, icon|
-      config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => flag)
+    { nil => "photos-local.svg", "dev" => "photos-dev.svg", "production" => "photos.svg" }.each do |environment, icon|
+      config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", **{ "ENVIRONMENT" => environment }.compact)
       config.instance_variable_set(:@out_dir, @out)
       capture_io { Photos::Builder.new(config).call }
       assert_match %r{<link rel="icon" type="image/svg\+xml" href="/assets/shared/icons/#{Regexp.escape(icon)}\?v=\d+">}, File.read(File.join(@out, "index.html"))
     end
-    %w[photos.svg photos.png photos-dev.svg photos-dev.png].each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", "shared", "icons", f)), f }
+    %w[photos photos-local photos-dev photos-test].flat_map { |i| ["#{i}.svg", "#{i}.png"] }.each { |f| assert File.exist?(File.join(Photos::ROOT, "assets", "shared", "icons", f)), f }
   end
 
   def test_every_page_hides_the_pictures_this_browser_took_out

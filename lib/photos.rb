@@ -38,7 +38,7 @@ module Photos
   ALL_RIGHTS = "all_rights".freeze
 
   class Config
-    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :id_base_url, :site_name, :noindex, :analytics_token
+    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :id_base_url, :site_name, :noindex, :icon, :analytics_token
 
     def initialize(env = ENV)
       @data_dir = File.expand_path(env.fetch("CONTENTS_DIR", "../database/dev"), ROOT)
@@ -52,6 +52,10 @@ module Photos
       @id_base_url = env.fetch("ID_BASE_URL", "https://id.schnackenburg.de").chomp("/")
       @site_name    = env.fetch("SITE_NAME", "Schnackenburg Fotos")
       @noindex      = env["NOINDEX"] == "1" # test deployments: not for search engines
+      # Where the site runs: production, dev or test (the build workflow says it); nothing said is the own machine. It has its own colour of icon.
+      environment = env.fetch("ENVIRONMENT", "local")
+      abort "ENVIRONMENT is #{environment}, but must be local, dev, test or production." unless %w[local dev test production].include?(environment)
+      @icon = environment == "production" ? "photos" : "photos-#{environment}"
       @analytics_token = env["WEB_ANALYTICS_TOKEN"].to_s[/\A\h{32}\z/] # Cloudflare Web Analytics (no cookies); none: nothing is counted
     end
   end

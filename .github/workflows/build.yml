@@ -88,6 +88,9 @@ jobs:
         run: |
           # Test deployments (everything but the production data) are not for search engines, and use the test sign-in.
           if [ "${SOURCE#*/}" != database-production ]; then export NOINDEX=1; fi
+          # The colour of the icon in the tab: green only for the production site itself, a preview has the one of dev.
+          export ENVIRONMENT="${SOURCE#*/database-}"
+          if [ -n "$PREVIEW" ]; then ENVIRONMENT=dev; fi
           # The addresses of the sites of this environment, unless a variable of the repository says otherwise: fotos.schnackenburg.de for
           # production, fotos.dev.schnackenburg.de for database-dev, and so on.
           env="${SOURCE#*/}"; env="${env#database-}"
