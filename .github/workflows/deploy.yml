@@ -28,6 +28,8 @@ jobs:
   # The end-to-end tests of infra (e2e.yml) try the new site on dev; their result is in infra.
   e2e:
     needs: dev
+    # Also when the build of dev was cancelled: a newer one (started by a change of the data) has taken its place, with the newest code.
+    if: always() && needs.dev.result != 'failure'
     runs-on: ubuntu-latest
     steps:
       - name: Token for the end-to-end tests
