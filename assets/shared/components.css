@@ -127,8 +127,29 @@ dialog.confirm p { margin: 0 0 var(--space-5); font-size: 16px; line-height: 1.4
 .dialog-actions button[value='ok']:focus-visible { outline: none; } /* it has the focus when the dialog opens, and is the large button anyway */
 @media (hover: hover) { .dialog-actions button[value='cancel']:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); } }
 
-/* --- waiting for an answer: the control is greyed out and does not react --- */
-:where(button, select, textarea):disabled { opacity: 0.5; cursor: progress; pointer-events: none; }
-@keyframes wait { 50% { opacity: 0.2; } }
-button[aria-busy='true']:disabled { animation: wait 1.1s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { button[aria-busy='true']:disabled { animation: none; } }
+/* --- waiting (STYLE.md, "Warten"): nothing shows in the first 300 ms, so that a quick answer does not flicker --- */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes appear { to { opacity: 1; } }
+@keyframes run { from { background-position: -55% 0; } to { background-position: 155% 0; } }
+:where(button, select, textarea):disabled { opacity: 0.5; cursor: default; pointer-events: none; }
+/* a button at work keeps its text and gets a small spinner in front of it; a second click does nothing */
+:is(button, .button, .chip)[aria-busy="true"] { pointer-events: none; }
+:is(button, .button, .chip)[aria-busy="true"]:disabled { opacity: 1; }
+:is(button, .button, .chip)[aria-busy="true"]::before { content: ""; flex: none; display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.5em; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: 0; animation: spin 0.7s linear infinite, appear 0s 0.3s forwards; }
+/* the running bar: three pixels at the top edge of what is at work (a card, a column, the whole page) */
+.working { position: relative; }
+.working::after { content: ""; position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 3px; border-top-left-radius: inherit; border-top-right-radius: inherit; background: linear-gradient(var(--muted), var(--muted)) no-repeat; background-size: 35% 100%; opacity: 0; pointer-events: none; animation: run 1.2s ease-in-out infinite, appear 0s 0.3s forwards; }
+/* progress of what can be counted, always with "n von m" beside it */
+progress.bar { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 6px; border: 0; border-radius: var(--radius-pill); overflow: hidden; background: var(--default); color: var(--foreground); }
+progress.bar[hidden] { display: none; }
+progress.bar::-webkit-progress-bar { background: var(--default); }
+progress.bar::-webkit-progress-value { background: var(--foreground); transition: width 0.2s; }
+progress.bar::-moz-progress-bar { background: var(--foreground); }
+@media (prefers-reduced-motion: reduce) {
+  :is(button, .button, .chip)[aria-busy="true"]::before { animation: appear 0s 0.3s forwards; border-right-color: currentColor; }
+  .working::after { animation: appear 0s 0.3s forwards; background-size: 100% 100%; }
+}
+/* the whole page waits (an address is looked up): the running bar across the top of the window */
+.page-bar { position: fixed; z-index: 10; top: 0; left: 0; right: 0; height: 3px; }
+/* a grey stand-in for a button that is not ready yet keeps the button's shape */
+.button.skeleton { border-radius: var(--radius-pill); }

@@ -82,16 +82,23 @@ async function compose(files) {
   const problems = []
   // Every picture goes up once: what is among the person's pictures already (or twice in this lot) is left out.
   const had = new Set(Object.values(load()?.pictures || {}).map((p) => p.sha256).filter(Boolean))
-  for (const file of files) {
-    const ok = TYPES[file.type] || /\.(jpe?g|png|webp)$/i.test(file.name)
-    if (!ok) {
-      problems.push(`„${file.name}“: nur JPEG, PNG und WebP.`)
-      continue
+  // Reading large files takes a moment: the button shows that it works (STYLE.md, "Warten").
+  const add = document.querySelector('.title-actions .add')
+  add?.setAttribute('aria-busy', 'true')
+  try {
+    for (const file of files) {
+      const ok = TYPES[file.type] || /\.(jpe?g|png|webp)$/i.test(file.name)
+      if (!ok) {
+        problems.push(`„${file.name}“: nur JPEG, PNG und WebP.`)
+        continue
+      }
+      const sha = await sha256(file)
+      if (had.has(sha)) problems.push(`„${file.name}“: schon hochgeladen.`)
+      else items.push({ file })
+      had.add(sha)
     }
-    const sha = await sha256(file)
-    if (had.has(sha)) problems.push(`„${file.name}“: schon hochgeladen.`)
-    else items.push({ file })
-    had.add(sha)
+  } finally {
+    add?.removeAttribute('aria-busy')
   }
   const status = el('p', { className: 'status error', role: 'status', textContent: problems.join(' ') })
   if (items.length === 0) return document.querySelector('.page-title').after(el('div', { className: 'compose' }, status))
