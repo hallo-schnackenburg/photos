@@ -15,7 +15,9 @@
     <h1 data-field="title"><%= h data.label(photo) %></h1>
     <p class="caption" data-field="caption"<%= " hidden" unless photo["caption"] %>><%= h photo["caption"] %></p>
     <dl class="facts">
+<% if album.is_a?(Photos::Album) -%>
       <dt>Album</dt><dd><a class="chip" href="<%= album.url %>"><%= h album.name %></a></dd>
+<% end -%>
 <% unless date_de(photo["date"]).empty? -%>
       <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
 <% end -%>

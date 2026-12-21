@@ -1,3 +1,4 @@
+require "json"
 require "minitest/autorun"
 require "tmpdir"
 require "yaml"
@@ -132,17 +133,43 @@ class PhotosTest < Minitest::Test
     assert_includes build["index.html"], "Noch keine Fotos"
   end
 
-  def test_the_albums_of_people_are_not_shown
+  def test_the_albums_of_people_are_no_albums_and_their_pictures_are_on_the_page_of_the_person
     write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
     write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Anna Beispiel")
-    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "tags" => ["_upload"])
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "tags" => ["_upload"], "date" => "2026-12-01")
+    photo("01dddddddddddddddddddddd03", "parent" => PERSONAL, "title" => "Älter", "owner" => ANNA, "tags" => ["_upload"], "date" => "2026-01-01")
     files = build
     refute_includes files.keys.join, "anna-beispiel"
-    refute files.values.join.include?("Im Stream")
+    refute_includes files.keys.join, "album/"
     assert_includes files["index.html"], "Noch keine Fotos"
+    # the pictures of the stream are on the page of the person, newest first, with pages of their own under it
+    person = files["~/anna/index.html"]
+    assert_equal %w[01dddddddddddddddddddddd04 01dddddddddddddddddddddd03], person.scan(/<li data-id="(\w+)"/).flatten
+    assert_includes person, 'href="/~/anna/im-stream-dddd04/"'
+    page = files["~/anna/im-stream-dddd04/index.html"]
+    assert_includes page, 'data-album="/~/anna/"'
+    assert_includes page, 'rel="next" href="/~/anna/aelter-dddd03/"'
+    refute_includes page, "<dt>Album</dt>"
+    assert_includes page, 'href="/~/anna/">Anna Beispiel</a>'
+    assert_equal "/~/anna/im-stream-dddd04/", JSON.parse(files["photos.json"])["01dddddddddddddddddddddd04"]
+    assert_includes files["sitemap.xml"], "/~/anna/im-stream-dddd04/"
   end
 
-def test_test_deployments_are_not_for_search_engines
+  def test_a_stream_picture_of_somebody_without_a_handle_is_not_shown
+    write("entities", CARL, "type" => "person", "name" => "Carl Ohne Handle", "handle" => "Carl Ohne")
+    write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
+    write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Carl")
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => CARL, "tags" => ["_upload"])
+    refute build.values.join.include?("Im Stream")
+  end
+
+  def test_a_person_with_a_handle_and_without_pictures_has_a_page_too
+    page = build["~/anna/index.html"]
+    assert_includes page, '<p class="subtitle" data-count="0">0 Fotos</p>'
+    assert_includes page, '<div id="person" data-handle="anna"'
+  end
+
+  def test_test_deployments_are_not_for_search_engines
     photo("01dddddddddddddddddddddd01")
     env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => "1" }
     config = Photos::Config.new(env)

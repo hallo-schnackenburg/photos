@@ -72,10 +72,14 @@ module Photos
     def date = photos.map { |p| p["date"].to_s }.max.to_s
   end
 
-  # A person with pictures: the page /~/<handle>/ shows all of them. Only a person with a handle has a page (the handle is the account name).
+  # A person with a handle (the account name) has the page /~/<handle>/, with or without pictures: a page that a build leaves out stays in the
+  # cache of Cloudflare Pages with its old content for up to a week.
   Person = Struct.new(:id, :handle, :name, :photos, keyword_init: true) do
     def url = "/~/#{handle}/"
   end
+
+  # The pictures a person put into their own stream (their album in Personen): their pages lie under the page of the person and lead back to it.
+  Stream = Struct.new(:name, :url, :photos, keyword_init: true)
 
   # Loads the data repository and derives what the pages need. Nothing here is stored back.
   class Data
@@ -86,6 +90,7 @@ module Photos
       @by_id = {}
       load_records
       build_albums
+      build_streams
       build_people
     end
 
@@ -159,10 +164,10 @@ module Photos
       end
     end
 
+    def image?(r) = Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && image_url(r)
+
     def build_albums
-      @photos = @by_id.values.select do |r|
-        Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && album_of(r) && image_url(r)
-      end
+      @photos = @by_id.values.select { |r| image?(r) && album_of(r) }
       used = Set.new
       grouped = @photos.group_by { |p| album_of(p) }
       @albums = grouped.map do |folder, photos|
@@ -188,8 +193,36 @@ module Photos
       end
     end
 
+    # The pictures in the album of a person (in Personen) whose owner has a handle; one stream per person, its pages under the page of the person.
+    def build_streams
+      streams = {}
+      @by_id.each_value do |r|
+        next unless image?(r) && (folder = self[r["parent"]]) && folder["parent"] == PEOPLE_FOLDER_ID
+        owner = self[r["owner"]] or next
+        handle = Data.handle(owner) or next
+        (streams[handle] ||= Stream.new(name: label(owner), url: "/~/#{handle}/", photos: [])).photos << r
+      end
+      streams.each_value do |stream|
+        stream.photos.sort_by! { |p| [p["date"].to_s, p["title"].to_s] }.reverse!
+        taken = Set.new
+        stream.photos.each do |photo|
+          slug = Slug.call(photo["title"])
+          slug = slug.empty? ? photo["id"] : "#{slug}-#{photo["id"][-6..]}"
+          slug = "#{slug}-#{taken.size}" if taken.include?(slug)
+          taken << slug
+          photo["album"] = stream
+          photo["url"] = "#{stream.url}#{slug}/"
+          @photos << photo
+        end
+      end
+    end
+
     def build_people
       found = {}
+      @by_id.each_value do |r|
+        handle = Data.handle(r) or next
+        found[handle] = Person.new(id: r["id"], handle: handle, name: label(r), photos: [])
+      end
       @photos.each do |photo|
         makers(photo).each do |maker|
           handle = Data.handle(maker) or next
@@ -314,7 +347,7 @@ module Photos
       end
       @data.people.each do |person|
         count = person.photos.size == 1 ? "1 Foto" : "#{person.photos.size} Fotos"
-        page(person.url, "person", title: person.name, back: ["/", "Alben"], person: person, description: "#{person.name}: #{count}.", image: @data.image_url(person.photos.first))
+        page(person.url, "person", title: person.name, back: ["/", "Alben"], person: person, description: "#{person.name}: #{count}.", image: person.photos.first && @data.image_url(person.photos.first))
       end
       # For the 404 page: where the albums are (the old addresses lead there).
         write("albums.json", JSON.generate(@data.albums.map(&:slug)))
