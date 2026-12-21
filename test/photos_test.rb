@@ -1,7 +1,7 @@
 require "json"
 require "minitest/autorun"
 require "tmpdir"
-require "yaml"
+require "sqlite3"
 require_relative "../lib/photos"
 
 class PhotosTest < Minitest::Test
@@ -24,10 +24,29 @@ class PhotosTest < Minitest::Test
     FileUtils.rm_rf([@dir, @out])
   end
 
-  def write(dir, id, record)
-    path = File.join(@dir, dir, id[-2], id[-1], "#{id}.yaml")
-    FileUtils.mkdir_p(File.dirname(path))
-    File.write(path, YAML.dump({ "id" => id }.merge(record)))
+  PEOPLE_FOLDER_ID = "0000000000000000000000pers"
+  LICENSES = [%w[all_rights Alle\ Rechte\ vorbehalten], ["cc_by", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de"], ["cc0", "Gemeinfrei (CC0)", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"]].freeze
+
+  # An entry of the data, as the database has it (the editor's core/src/sqlite-rows.ts): the type path apart in type, kind and subtype.
+  def write(_dir, id, record)
+    (@records ||= {})[id] = { "id" => id }.merge(record)
+  end
+
+  def database(version: Photos::Database::VERSION)
+    path = File.join(@dir, "entries.sqlite")
+    FileUtils.rm_f(path)
+    db = SQLite3::Database.new(path)
+    db.execute_batch('CREATE TABLE entries (id TEXT, type TEXT, kind TEXT, subtype TEXT, data TEXT); CREATE TABLE labels ("set" TEXT, key TEXT, label TEXT, url TEXT); CREATE TABLE meta (key TEXT, value TEXT);')
+    db.execute("PRAGMA user_version = #{version}")
+    (@records || {}).each_value do |r|
+      type, second, third = r["type"].split(":")
+      kind, subtype = type == "folder" ? [nil, second] : [second, third]
+      db.execute("INSERT INTO entries VALUES (?, ?, ?, ?, ?)", [r["id"], type, kind || r["kind"], subtype || r["subtype"], JSON.generate(r)])
+    end
+    LICENSES.each { |key, label, url| db.execute("INSERT INTO labels VALUES ('object.license', ?, ?, ?)", [key, label, url]) }
+    { "people_folder" => PEOPLE_FOLDER_ID, "commit" => "abcdef0123" }.each { |k, v| db.execute("INSERT INTO meta VALUES (?, ?)", [k, v]) }
+    db.close
+    path
   end
 
   def photo(id, license: "cc_by", **fields)
@@ -36,11 +55,19 @@ class PhotosTest < Minitest::Test
   end
 
   def build(extra = {})
-    env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://files.example.de", "BASE_URL" => "https://f.example.de", "NOINDEX" => nil }.merge(extra)
+    env = { "DATABASE_FILE" => database, "FILES_BASE_URL" => "https://files.example.de", "BASE_URL" => "https://f.example.de", "NOINDEX" => nil }.merge(extra)
     config = Photos::Config.new(env)
     config.instance_variable_set(:@out_dir, @out)
     capture_io { Photos::Builder.new(config).call }
     Dir[File.join(@out, "**", "*")].select { |f| File.file?(f) }.to_h { |f| [f.delete_prefix("#{@out}/"), File.read(f)] }
+  end
+
+  def test_a_database_of_another_form_is_an_error_and_one_without_entries_a_site_without_pictures
+    error = assert_raises(RuntimeError) { Photos::Database.new(database(version: 2)) }
+    assert_match(/version 2, this reads version 3/, error.message)
+    files = build
+    assert_includes files.keys, "index.html"
+    assert_equal [], JSON.parse(files["photos.json"]).keys
   end
 
   def test_only_pictures_in_albums_are_shown_with_or_without_a_license
@@ -67,7 +94,7 @@ class PhotosTest < Minitest::Test
   end
 
   def test_album_and_photo_pages
-    photo("01dddddddddddddddddddddd01", "caption" => "Die Lichter", "date" => "2026-11-28", "tags" => %w[fest _intern])
+    photo("01dddddddddddddddddddddd01", "caption" => "Die Lichter", "date" => "2026-11-28", "tags" => %w[fest])
     files = build
     assert_includes files["index.html"], 'href="/album/lichterfest-2026/"'
     assert_includes files["album/lichterfest-2026/index.html"], "Lichterfest 2026"
@@ -78,7 +105,6 @@ class PhotosTest < Minitest::Test
     assert_includes page, "CC BY 4.0"
     assert_includes page, "https://files.example.de/files/01/original.jpg"
     assert_includes page, "fest"
-    refute_includes page, "_intern"
   end
 
   def test_the_maker_links_to_the_page_of_the_person_only_when_the_person_has_a_handle
@@ -134,10 +160,10 @@ class PhotosTest < Minitest::Test
   end
 
   def test_the_albums_of_people_are_no_albums_and_their_pictures_are_on_the_page_of_the_person
-    write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
-    write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Anna Beispiel")
-    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "tags" => ["_upload"], "date" => "2026-12-01")
-    photo("01dddddddddddddddddddddd03", "parent" => PERSONAL, "title" => "Älter", "owner" => ANNA, "tags" => ["_upload"], "date" => "2026-01-01")
+    write("folders", PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
+    write("folders", PERSONAL, "type" => "folder:album", "parent" => PEOPLE_FOLDER_ID, "of" => "object", "name" => "Anna Beispiel")
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "date" => "2026-12-01")
+    photo("01dddddddddddddddddddddd03", "parent" => PERSONAL, "title" => "Älter", "owner" => ANNA, "date" => "2026-01-01")
     files = build
     refute_includes files.keys.join, "anna-beispiel"
     refute_includes files.keys.join, "album/"
@@ -157,9 +183,9 @@ class PhotosTest < Minitest::Test
 
   def test_a_stream_picture_of_somebody_without_a_handle_is_not_shown
     write("accounts", CARL, "type" => "account", "name" => "Carl Ohne Handle", "handle" => "Carl Ohne")
-    write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
-    write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Carl")
-    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => CARL, "tags" => ["_upload"])
+    write("folders", PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
+    write("folders", PERSONAL, "type" => "folder:album", "parent" => PEOPLE_FOLDER_ID, "of" => "object", "name" => "Carl")
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => CARL)
     refute build.values.join.include?("Im Stream")
   end
 
@@ -185,7 +211,7 @@ class PhotosTest < Minitest::Test
 
   def test_test_deployments_are_not_for_search_engines
     photo("01dddddddddddddddddddddd01")
-    env = { "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => "1" }
+    env = { "DATABASE_FILE" => database, "FILES_BASE_URL" => "https://f.example.de", "NOINDEX" => "1" }
     config = Photos::Config.new(env)
     config.instance_variable_set(:@out_dir, @out)
     capture_io { Photos::Builder.new(config).call }
@@ -203,7 +229,7 @@ class PhotosTest < Minitest::Test
   end
 
   def test_the_address_of_the_sign_in_service_can_be_set
-    config = Photos::Config.new({ "CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", "ID_BASE_URL" => "https://id.dev.example.de/" })
+    config = Photos::Config.new({ "DATABASE_FILE" => database, "FILES_BASE_URL" => "https://f.example.de", "ID_BASE_URL" => "https://id.dev.example.de/" })
     assert_equal "https://id.dev.example.de", config.id_base_url
   end
 
@@ -293,19 +319,21 @@ class PhotosTest < Minitest::Test
   end
 
   def test_a_picture_is_credited_to_its_owner_when_uploaded_and_nobody_else_is_named
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"])
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA)
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?(%q(href="/~/anna/")) })
   end
 
-  def test_the_owner_of_a_picture_that_was_not_uploaded_is_no_maker
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA)
+  def test_an_owner_that_is_a_person_lent_the_original_and_is_no_maker
+    write("entities", CARL, "type" => "person", "name" => "Carl Leihgeber")
+    write("accounts", BERT, "type" => "account", "name" => "Bert Ohne", "handle" => "bert", "person" => CARL)
+    photo("01dddddddddddddddddddddd01", "owner" => CARL)
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
-    refute(pages.any? { |p| p.include?("/anna/") })
+    refute(pages.any? { |p| p.include?("Carl Leihgeber") || p.include?("/~/bert/") })
   end
 
   def test_the_credit_of_a_picture_comes_before_its_owner
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "tags" => ["_upload"], "credit" => "© Jemand")
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "credit" => "© Jemand")
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?("© Jemand") })
     refute(pages.any? { |p| p.include?("/anna/") })
@@ -313,7 +341,7 @@ class PhotosTest < Minitest::Test
   def test_favicon_has_the_colour_of_the_environment
     photo("01dddddddddddddddddddddd01")
     { nil => "photos-local.svg", "dev" => "photos-dev.svg", "production" => "photos.svg" }.each do |environment, icon|
-      config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de", **{ "ENVIRONMENT" => environment }.compact)
+      config = Photos::Config.new("DATABASE_FILE" => database, "FILES_BASE_URL" => "https://f.example.de", **{ "ENVIRONMENT" => environment }.compact)
       config.instance_variable_set(:@out_dir, @out)
       capture_io { Photos::Builder.new(config).call }
       assert_match %r{<link rel="icon" type="image/svg\+xml" href="/assets/shared/icons/#{Regexp.escape(icon)}\?v=\d+">}, File.read(File.join(@out, "index.html"))
@@ -323,7 +351,7 @@ class PhotosTest < Minitest::Test
 
   def test_every_page_hides_the_pictures_this_browser_took_out
     photo("01dddddddddddddddddddddd01")
-    config = Photos::Config.new("CONTENTS_DIR" => @dir, "FILES_BASE_URL" => "https://f.example.de")
+    config = Photos::Config.new("DATABASE_FILE" => database, "FILES_BASE_URL" => "https://f.example.de")
     config.instance_variable_set(:@out_dir, @out)
     capture_io { Photos::Builder.new(config).call }
     pages = Dir.glob(File.join(@out, "**", "*.html"))

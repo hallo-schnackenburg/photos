@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
-# Builds the site, serves _site/ locally and rebuilds whenever templates,
+# Makes entries.sqlite from the local data repo (bin/data), builds the site, serves _site/ locally and rebuilds whenever templates,
 # assets, lib or the data repo change (polling, no extra gems).
+#   bin/serve [ref]   ref: a branch, tag, commit or pull request (pr/12) of the data repo, instead of its checkout (bin/data)
 require "bundler/setup"
 require "rbconfig"
 require "webrick"
@@ -10,17 +11,19 @@ require "open3"
 require_relative "../lib/photos"
 
 Photos.load_env_file
+ENV["CONTENTS_REF"] = ARGV.shift if ARGV.first
 
 
 config = Photos::Config.new
 port   = Integer(ENV.fetch("PORT", 4001))
 build  = File.expand_path("build", __dir__)
+data   = File.expand_path("data", __dir__)
 watch  = [
   File.join(Photos::ROOT, "{templates,assets,lib}", "**", "*"),
   File.join(config.data_dir, "{folders,contents,entities,objects,accounts}", "**", "*.yaml")
 ]
 
-rebuild = -> { system(RbConfig.ruby, build) || warn("Build failed, still serving the last good version.") }
+rebuild = -> { (system(data) && system(RbConfig.ruby, build)) || warn("Build failed, still serving the last good version.") }
 signature = -> { Dir[*watch].filter_map { |f| [f, File.mtime(f).to_f] if File.file?(f) }.hash }
 
 # Keeps the local data repository up to date: pulls it every PULL_INTERVAL seconds (0 = never, default 30); the polling below then rebuilds.

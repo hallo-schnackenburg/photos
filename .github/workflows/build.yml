@@ -1,10 +1,10 @@
-# Builds the photo site (albums and pictures) from the data of a data repository and publishes it on Cloudflare Pages (project
+# Builds the photo site (albums and pictures) from the database of a data repository (entries.sqlite, branch `artifacts`) and publishes it on Cloudflare Pages (project
 # schnackenburg-photos-production; schnackenburg-photos-dev, ... for the other environments). Started by the job `artifacts` of the data repository when its
-# index changed (the editor's consumers.yaml), for a pull request by its job `previews`, or by hand.
+# database changed (the editor's consumers.yaml), for a pull request by its job `previews`, or by hand.
 #
 #   source  the data repository (owner/name); every one has its own Pages project (database-production: schnackenburg-photos-production, database-dev:
 #           schnackenburg-photos-dev, ...), whose main branch is the site
-#   ref     `main`: the data of the main branch; `pr/<number>`: the data of the pull request, the address of its deployment is then put into a
+#   ref     `main`: the entries.sqlite of the branch `artifacts`; `pr/<number>`: the one the pull request made (branch `previews`), the address of its deployment is then put into a
 #           comment of the pull request
 #
 # Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID, and the variable FILES_BASE_URL (the public address of the
@@ -64,22 +64,23 @@ jobs:
         with:
           ruby-version: '3.3'
           bundler-cache: true
-      - name: Get the data
+      - name: Get entries.sqlite
         run: |
           # git, not raw.githubusercontent.com: that is cached for minutes
           url="https://github.com/$SOURCE.git"
           case "$REF" in
             main)
-              git clone --quiet --depth 1 --branch main "$url" "$RUNNER_TEMP/data" ;;
+              git clone --quiet --depth 1 --branch artifacts "$url" "$RUNNER_TEMP/artifacts"
+              database="$RUNNER_TEMP/artifacts/entries.sqlite" ;;
             pr/*)
-              git clone --quiet --depth 1 "$url" "$RUNNER_TEMP/data"
-              git -C "$RUNNER_TEMP/data" fetch --quiet --depth 1 origin "pull/${REF#pr/}/head"
-              git -C "$RUNNER_TEMP/data" checkout --quiet FETCH_HEAD ;;
+              git clone --quiet --depth 1 --branch previews "$url" "$RUNNER_TEMP/artifacts"
+              database="$RUNNER_TEMP/artifacts/$REF/entries.sqlite" ;;
             *) echo "::error::ref must be main or pr/<number>"; exit 1 ;;
           esac
+          mkdir -p tmp
+          cp "$database" tmp/entries.sqlite
       - name: Build
         env:
-          CONTENTS_DIR: ${{ runner.temp }}/data
           FILES_BASE_URL: ${{ vars.FILES_BASE_URL }}
           BASE_URL: ${{ vars.BASE_URL }}
           ID_BASE_URL: ${{ vars.ID_BASE_URL }}

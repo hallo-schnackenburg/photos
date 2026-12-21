@@ -1,6 +1,6 @@
 # photos
 
-The photos of Schnackenburg as a small static site: albums (folders of objects), each picture on a page of its own with maker, date and license. Generated from the contents data repo. Only what lies in an **album** is shown.
+The photos of Schnackenburg as a small static site: albums (folders of objects), each picture on a page of its own with maker, date and license. Generated from the database of the data repo (`entries.sqlite`, branch `artifacts`), like the other clients; locally `bin/data` makes it from the checkout of the data repo with the editor. Only what lies in an **album** is shown.
 
 ```sh
 bundle install
@@ -13,7 +13,8 @@ Settings (environment variables):
 
 | Variable         | Default                         | Purpose |
 |------------------|---------------------------------|---------|
-| `CONTENTS_DIR`   | `../database/dev`                | data repo to read |
+| `CONTENTS_DIR`   | `../database/dev`                | data repo `bin/data` and `bin/serve` read |
+| `DATABASE_FILE`  | `tmp/entries.sqlite`             | database the site is built from |
 | `FILES_BASE_URL` | – (required)                    | public base URL of the object storage, `https://<bucket>.<endpoint host>`; all images come from there |
 | `BASE_URL`       | `https://fotos.schnackenburg.de` | canonical URLs, sitemap |
 | `SITE_NAME`      | `Schnackenburg Fotos`            | title |
@@ -23,7 +24,7 @@ Settings (environment variables):
 
 What is shown: objects of the type `object:image` whose parent is an album, a folder of objects of the subtype album (`folder:album`). An album may lie anywhere: free-standing (an event with pictures of several people). Everything in an album is public; pictures outside albums (the archive) are not shown. Each picture lies in exactly one album.
 
-The maker of a picture is its `origin.by`, else the `owner` (an account) of the picture if it came in through an upload link (and no `credit` is set); a maker links to the profile only if the person has `profile: true` and a `handle`. The license is optional: without one the page says all rights reserved. The line under a picture without a maker is its `credit`.
+The maker of a picture is its `origin.by`, else the `owner` of the picture if that is an account (who uploaded it, and no `credit` is set); a maker links to the profile only if the person has `profile: true` and a `handle`. The license is optional: without one the page says all rights reserved. The line under a picture without a maker is its `credit`.
 
 Build and deployment (`.github/workflows/build.yml`): a client of the data repository, like `website`; it needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variable `FILES_BASE_URL` in this repository. Cloudflare Pages project `schnackenburg-photos`.
 
