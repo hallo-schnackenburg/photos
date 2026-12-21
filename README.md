@@ -23,7 +23,7 @@ Settings (environment variables):
 
 What is shown: objects of the type `object:image` whose parent is an album, a folder of objects of the subtype album (`folder:album`). An album may lie anywhere: free-standing (an event with pictures of several people). Everything in an album is public; pictures outside albums (the archive) are not shown. Each picture lies in exactly one album.
 
-The maker of a picture is its `origin.by`, else the `owner` of the picture if it came in through an upload link (and no `credit` is set); a maker links to the profile only if the person has `profile: true` and a `handle`. The license is optional: without one the page says all rights reserved. The line under a picture without a maker is its `credit`.
+The maker of a picture is its `origin.by`, else the `owner` (an account) of the picture if it came in through an upload link (and no `credit` is set); a maker links to the profile only if the person has `profile: true` and a `handle`. The license is optional: without one the page says all rights reserved. The line under a picture without a maker is its `credit`.
 
 Build and deployment (`.github/workflows/build.yml`): a client of the data repository, like `website`; it needs the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and the variable `FILES_BASE_URL` in this repository. Cloudflare Pages project `schnackenburg-photos`.
 
@@ -39,7 +39,7 @@ Layout:
 /                                      Startseite
 /album/<album>/                        Album
 /album/<album>/<titel>-<id-ende>/      Foto im Album
-/~/<handle>/                           Seite einer Person: alle ihre Fotos (nur Personen mit Handle)
+/~/<handle>/                           Seite eines Kontos: alle seine Fotos, auch die der verbundenen Person
 /hochladen/#<Schlüssel>                Upload
 ```
 

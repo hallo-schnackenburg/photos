@@ -17,7 +17,7 @@ port   = Integer(ENV.fetch("PORT", 4001))
 build  = File.expand_path("build", __dir__)
 watch  = [
   File.join(Photos::ROOT, "{templates,assets,lib}", "**", "*"),
-  File.join(config.data_dir, "{folders,contents,entities,objects}", "**", "*.yaml")
+  File.join(config.data_dir, "{folders,contents,entities,objects,accounts}", "**", "*.yaml")
 ]
 
 rebuild = -> { system(RbConfig.ruby, build) || warn("Build failed, still serving the last good version.") }

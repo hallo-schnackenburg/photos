@@ -76,7 +76,7 @@ module Photos
     def date = photos.map { |p| p["date"].to_s }.max.to_s
   end
 
-  # A person with a handle (the account name) has the page /~/<handle>/, with or without pictures: a page that a build leaves out stays in the
+  # Somebody with an account (its handle) has the page /~/<handle>/, with or without pictures: a page that a build leaves out stays in the
   # cache of Cloudflare Pages with its old content for up to a week.
   Person = Struct.new(:id, :handle, :name, :photos, keyword_init: true) do
     def url = "/~/#{handle}/"
@@ -132,14 +132,20 @@ module Photos
       []
     end
 
-    # The handle of a person if it can stand in an address.
+    # The handle of an account if it can stand in an address.
     def self.handle(record)
       handle = record["handle"].to_s
-      record["type"] == "person" && handle.match?(/\A[a-z0-9][a-z0-9-]*\z/) ? handle : nil
+      record["type"] == "account" && handle.match?(/\A[a-z0-9][a-z0-9-]*\z/) ? handle : nil
     end
 
-    # The page of a person, if there is one.
-    def person_url(record) = (handle = Data.handle(record)) && "/~/#{handle}/"
+    # The account a maker has: the maker is one (whoever uploaded the picture), or a person the team connected with one (the oldest, if several).
+    def account_of(record)
+      return record if record["type"] == "account"
+      (@accounts ||= @by_id.values.select { |r| Data.handle(r) && r["person"] }.sort_by { |r| r["id"] }.group_by { |r| r["person"] }.transform_values(&:first))[record["id"]]
+    end
+
+    # The page of a maker, if there is one.
+    def person_url(record) = (account = account_of(record)) && (handle = Data.handle(account)) && "/~/#{handle}/"
 
     def label(record) = record["title"] || record["name"] || record["id"]
 
@@ -162,7 +168,7 @@ module Photos
     private
 
     def load_records
-      Dir[File.join(config.data_dir, "{folders,entities,objects}", "**", "*.yaml")].each do |path|
+      Dir[File.join(config.data_dir, "{folders,entities,objects,accounts}", "**", "*.yaml")].each do |path|
         record = YAML.safe_load(File.read(path, encoding: "UTF-8"), permitted_classes: [Date, Time])
         @by_id[record["id"]] = record if record.is_a?(Hash) && record["id"]
       end
@@ -229,8 +235,7 @@ module Photos
       end
       @photos.each do |photo|
         makers(photo).each do |maker|
-          handle = Data.handle(maker) or next
-          person = (found[handle] ||= Person.new(id: maker["id"], handle: handle, name: label(maker), photos: []))
+          person = found[(account = account_of(maker)) && Data.handle(account)] or next
           person.photos << photo unless person.photos.include?(photo)
         end
       end

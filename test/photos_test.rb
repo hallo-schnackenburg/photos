@@ -16,8 +16,8 @@ class PhotosTest < Minitest::Test
     @dir = Dir.mktmpdir
     @out = Dir.mktmpdir
     write("folders", FOLDER, "type" => "folder:album", "of" => "object", "name" => "Lichterfest 2026")
-    write("entities", ANNA, "type" => "person", "name" => "Anna Beispiel", "handle" => "anna", "profile" => true)
-    write("entities", BERT, "type" => "person", "name" => "Bert Ohne", "handle" => "bert")
+    write("accounts", ANNA, "type" => "account", "name" => "Anna Beispiel", "handle" => "anna")
+    write("accounts", BERT, "type" => "account", "name" => "Bert Ohne", "handle" => "bert")
   end
 
   def teardown
@@ -156,11 +156,25 @@ class PhotosTest < Minitest::Test
   end
 
   def test_a_stream_picture_of_somebody_without_a_handle_is_not_shown
-    write("entities", CARL, "type" => "person", "name" => "Carl Ohne Handle", "handle" => "Carl Ohne")
+    write("accounts", CARL, "type" => "account", "name" => "Carl Ohne Handle", "handle" => "Carl Ohne")
     write("folders", Photos::Data::PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
     write("folders", PERSONAL, "type" => "folder:album", "parent" => Photos::Data::PEOPLE_FOLDER_ID, "of" => "object", "name" => "Carl")
     photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => CARL, "tags" => ["_upload"])
     refute build.values.join.include?("Im Stream")
+  end
+
+  def test_a_person_the_team_connected_with_an_account_leads_to_its_page_and_their_pictures_are_there
+    write("entities", CARL, "type" => "person", "name" => "Carl der Fotograf")
+    write("objects", "01dddddddddddddddddddddd09", "type" => "object", "kind" => "image", "title" => "Von Carl", "parent" => FOLDER, "origin" => { "by" => [CARL] }, "files" => [{ "role" => "main", "path" => "files/x.jpg" }])
+    page = build.find { |path, _| path.start_with?("album/") && path.include?("von-carl") }.last
+    assert_includes page, '<span class="chip">Carl der Fotograf</span>'
+
+    write("accounts", ANNA, "type" => "account", "name" => "Anna Beispiel", "handle" => "anna", "person" => CARL)
+    files = build
+    page = files.find { |path, _| path.start_with?("album/") && path.include?("von-carl") }.last
+    assert_includes page, '<a class="chip" href="/~/anna/">Carl der Fotograf</a>'
+    assert_includes files["~/anna/index.html"], "01dddddddddddddddddddddd09"
+    assert_includes files["~/anna/index.html"], "<h1>Anna Beispiel</h1>", "the page has the name of the account"
   end
 
   def test_a_person_with_a_handle_and_without_pictures_has_a_page_too
