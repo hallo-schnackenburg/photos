@@ -200,6 +200,8 @@ async function upload(files) {
       }
     }
   }
+  // Whose folder the files go into must be known first: the Worker refuses a file of the shared folder from somebody who is signed in.
+  await SESSION
   for (const file of queue) {
     const tile = el('li', { className: 'tile pending' })
     grid.prepend(tile)
@@ -229,6 +231,9 @@ async function signedIn() {
   OWNER = me?.handle ? me.sub : undefined
   return !!me?.handle
 }
+
+/** Asked at once, beside the album: a picture can be chosen as soon as the page shows. */
+const SESSION = signedIn()
 
 async function start() {
   if (!TOKEN) return root.replaceChildren(el('p', { className: 'status error', textContent: 'Der Link ist unvollständig.' }))
@@ -283,7 +288,7 @@ async function start() {
   }
   earlier = before.length
   loaded = true
-  canSignIn = !(await signedIn())
+  canSignIn = !(await SESSION)
   signin.append(el('a', { className: 'button button--outline', href: `${ID}/?return=${encodeURIComponent(`${location.origin}/`)}`, textContent: 'Anmelden und diese Fotos als meine Fotos speichern' }))
   refresh()
 }
