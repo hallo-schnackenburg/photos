@@ -14,8 +14,17 @@ async function scaled(bitmap, longest) {
   const factor = Math.min(1, longest / Math.max(bitmap.width, bitmap.height))
   const width = Math.max(1, Math.round(bitmap.width * factor))
   const height = Math.max(1, Math.round(bitmap.height * factor))
-  const canvas = Object.assign(document.createElement('canvas'), { width, height })
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height)
+  // Halved again and again, the wanted size last: a browser that shrinks a picture to a fifth in one go leaves out most of its pixels, and lines get steps.
+  let canvas = bitmap
+  for (let w = bitmap.width, h = bitmap.height, last = false; !last;) {
+    last = w <= width * 2 || h <= height * 2
+    ;[w, h] = last ? [width, height] : [Math.ceil(w / 2), Math.ceil(h / 2)]
+    const next = Object.assign(document.createElement('canvas'), { width: w, height: h })
+    const context = next.getContext('2d')
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(canvas, 0, 0, w, h)
+    canvas = next
+  }
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
   return { blob, width, height }
 }
