@@ -241,7 +241,9 @@ class PhotosTest < Minitest::Test
   def test_upload_page_is_there_for_the_link_and_not_for_search_engines
     files = build
     page = files["hochladen/index.html"]
-    assert_includes page, '<div id="upload" data-id="https://id.schnackenburg.de" data-files="https://files.example.de" data-api="/api"></div>'
+    assert_includes page, '<div id="upload" data-id="https://id.schnackenburg.de" data-files="https://files.example.de" data-api="/api">'
+    # its shape stands until upload.js knows the album (STYLE.md, "Warten")
+    assert_includes page, '<span class="button button--xl button--block skeleton" aria-hidden="true"></span>'
     assert_includes page, 'name="robots" content="noindex, nofollow"'
     refute_includes files["sitemap.xml"], "/hochladen/"
   end

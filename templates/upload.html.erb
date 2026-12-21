@@ -1,2 +1,7 @@
-<div id="upload" data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api"></div>
+<div id="upload" data-id="<%= h config.id_base_url %>" data-files="<%= h config.files_base_url %>" data-api="/api">
+  <%# The shape of the page until upload.js knows the album (STYLE.md, "Warten"): the same parts, grey. -%>
+  <div class="page-head"><span class="site-name">Schnackenburg Fotos</span></div>
+  <div class="page-title"><h1><span class="line" style="width: 12rem; height: 0.8em"></span></h1></div>
+  <span class="button button--xl button--block skeleton" aria-hidden="true"></span>
+</div>
 <script type="module" src="<%= asset("upload.js") %>"></script>

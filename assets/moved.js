@@ -41,5 +41,9 @@ if (path === '/mein') return go('/')
 
 if (missing && (path === '/mein' || segments.length === 1 || tail || (segments.length === 2 && segments[0] === '~'))) {
   missing.hidden = true
-  find().catch(() => { missing.hidden = false })
+  // While the new address is looked up, the running bar across the top says so (STYLE.md, "Warten").
+  const bar = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'page-bar working' }))
+  find()
+    .catch(() => { missing.hidden = false })
+    .finally(() => bar.remove())
 }
