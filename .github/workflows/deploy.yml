@@ -24,3 +24,22 @@ jobs:
       source: hallo-schnackenburg/database-dev
       ref: main
     secrets: inherit
+
+  # The end-to-end tests of infra (e2e.yml) try the new site on dev; their result is in infra.
+  e2e:
+    needs: dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Token for the end-to-end tests
+        id: e2e
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.DEPLOY_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          owner: hallo-schnackenburg
+          repositories: infra
+      # The end-to-end tests of infra (e2e.yml) try what changed on dev; their result is in infra, this deploy does not wait for it.
+      - name: Start the end-to-end tests
+        env:
+          GH_TOKEN: ${{ steps.e2e.outputs.token }}
+        run: gh api repos/hallo-schnackenburg/infra/dispatches -f event_type=deployed -f "client_payload[app]=photos"
