@@ -5,11 +5,11 @@ require "fileutils"
 require "json"
 require "set"
 require "shellwords"
-require "yaml"
 
-# The photos of Schnackenburg: albums and their pictures, from the data repository. An album is a folder of objects of the subtype album
+# The photos of Schnackenburg: albums and their pictures, from the database of the data repository (entries.sqlite, made by the editor:
+# core/src/sqlite-rows.ts), like the other clients. An album is a folder of objects of the subtype album
 # (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
-# A picture is made by its `origin.by`, else by its `owner` if it came in through an upload link. A license is optional:
+# A picture is made by its `origin.by`, else by its `owner` if that is an account (who uploaded it). A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
@@ -26,22 +26,16 @@ module Photos
 
   MONTHS = %w[Januar Februar März April Mai Juni Juli August September Oktober November Dezember].freeze
 
-  LICENSES = {
-    "all_rights" => ["Alle Rechte vorbehalten", nil],
-    "commune"    => ["Nutzung durch Gemeinde und Vereine mit Namensnennung", nil],
-    "cc_by"      => ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.de"],
-    "cc_by_sa"   => ["CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.de"],
-    "cc_by_nc"   => ["CC BY-NC 4.0", "https://creativecommons.org/licenses/by-nc/4.0/deed.de"],
-    "cc0"        => ["Gemeinfrei (CC0)", "https://creativecommons.org/publicdomain/zero/1.0/deed.de"]
-  }.freeze
-
+  # A picture without a license: all rights reserved.
   ALL_RIGHTS = "all_rights".freeze
 
   class Config
-    attr_reader :data_dir, :out_dir, :base_url, :files_base_url, :id_base_url, :site_name, :noindex, :icon, :analytics_token
+    attr_reader :data_dir, :database_file, :out_dir, :base_url, :files_base_url, :id_base_url, :site_name, :noindex, :icon, :analytics_token
 
     def initialize(env = ENV)
+      # The data repository bin/data makes the database of (for bin/serve), and the database the site is built from.
       @data_dir = File.expand_path(env.fetch("CONTENTS_DIR", "../database/dev"), ROOT)
+      @database_file = File.expand_path(env.fetch("DATABASE_FILE", File.join("tmp", "entries.sqlite")), ROOT)
       @out_dir  = File.join(ROOT, "_site")
       @base_url = env.fetch("BASE_URL", "https://fotos.schnackenburg.de").chomp("/")
       files = env["FILES_BASE_URL"].to_s.strip
@@ -85,14 +79,42 @@ module Photos
   # The pictures a person put into their own stream (their album in Personen): their pages lie under the page of the person and lead back to it.
   Stream = Struct.new(:name, :url, :photos, keyword_init: true)
 
-  # Loads the data repository and derives what the pages need. Nothing here is stored back.
+  # What the site reads of entries.sqlite: the entries (each as in its file, with `type`, `kind` and `subtype` apart), the German names of the model
+  # (labels) and what the data knows beside the entries (meta). A database without entries gives a site without pictures.
+  class Database
+    # The form of entries.sqlite this reads (editor: core/scripts/sqlite-write.ts, SQLITE_VERSION): another one is an error, not a guess.
+    VERSION = 3
+
+    attr_reader :records, :labels, :meta
+
+    def initialize(path)
+      raise "#{path} does not exist: make it with bin/data (or set DATABASE_FILE)" unless File.exist?(path)
+      require "sqlite3"
+      db = SQLite3::Database.new(path, readonly: true)
+      version = db.get_first_value("PRAGMA user_version")
+      raise "#{path} has version #{version}, this reads version #{VERSION}: make it again with the editor of the same state (gh workflow run validate.yml in the data repository)" unless version == VERSION
+      @records = db.execute("SELECT type, kind, subtype, data FROM entries ORDER BY id").map do |type, kind, subtype, json|
+        JSON.parse(json).merge({ "type" => type, "kind" => kind, "subtype" => subtype }.compact)
+      end
+      @labels = db.execute('SELECT "set", key, label, url FROM labels').each_with_object({}) { |(set, key, label, url), all| (all[set] ||= {})[key] = [label, url] }
+      @meta = db.execute("SELECT key, value FROM meta").to_h
+    ensure
+      db&.close
+    end
+  end
+
+  # Reads the database and derives what the pages need. Nothing here is stored back.
   class Data
-    attr_reader :config, :albums, :photos, :people
+    attr_reader :config, :albums, :photos, :people, :labels, :meta
 
     def initialize(config)
       @config = config
-      @by_id = {}
-      load_records
+      database = Database.new(config.database_file)
+      @by_id = database.records.to_h { |r| [r["id"], r] }
+      @labels = database.labels
+      @meta = database.meta
+      # The folder that holds an album per person (their own stream): those are no albums of this site.
+      @people_folder = @meta["people_folder"]
       build_albums
       build_streams
       build_people
@@ -100,18 +122,11 @@ module Photos
 
     def [](id) = @by_id[id]
 
-    # The part of the type before the colon: "object:image" is an object, "folder:collection" a folder.
-    def self.kind(record) = record["type"].to_s.split(":").first
+    # A folder of objects with the subtype album; not the album of a person.
+    def album?(record) = record["type"] == "folder" && record["of"] == "object" && record["subtype"] == "album" && record["parent"] != @people_folder
 
-    # The folder "Personen" holds an album per person (their own stream, editor/core/src/people.ts); those are no albums of this site.
-    PEOPLE_FOLDER_ID = "0000000000000000000000pers"
-
-    # "folder:album", or a folder with the subtype album; not the album of a person.
-    def self.album?(record)
-      return false unless kind(record) == "folder" && record["of"] == "object"
-      return false if record["parent"] == PEOPLE_FOLDER_ID
-      record["type"] == "folder:album" || record["subtype"] == "album"
-    end
+    # The German name of a value of a field with a choice ("object.license"), with its address if it has one.
+    def label_of(set, key) = labels.dig(set, key) || [key, nil]
 
     def image_url(photo, preview: false)
       files = Array(photo["files"])
@@ -125,11 +140,10 @@ module Photos
     def makers(photo)
       by = Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
       return by if by.any?
-      # The owner of an uploaded picture is only named when nobody wrote a credit line (the credit says who really took the picture); the owner
-      # of another picture may be a lender, and no maker.
-      holder = self[photo["owner"]] if photo["owner"] && photo["credit"].to_s.empty? && Array(photo["tags"]).include?("_upload")
-      return [holder] if holder
-      []
+      # The account that uploaded a picture is only named when nobody wrote a credit line (the credit says who really took the picture); an owner
+      # that is a person or an organization is a lender, and no maker.
+      holder = self[photo["owner"]] if photo["credit"].to_s.empty?
+      holder && holder["type"] == "account" ? [holder] : []
     end
 
     # The handle of an account if it can stand in an address.
@@ -157,7 +171,8 @@ module Photos
       width.positive? && height.positive? ? (width / height).round(4) : 1.5
     end
 
-    def public_tags(photo) = Array(photo["tags"]).reject { |t| t.to_s.start_with?("_") }
+    # The tags of a picture (the database has only the public ones).
+    def tags(photo) = Array(photo["tags"])
 
     def neighbours(photo)
       list = photo["album"].photos
@@ -167,14 +182,7 @@ module Photos
 
     private
 
-    def load_records
-      Dir[File.join(config.data_dir, "{folders,entities,objects,accounts}", "**", "*.yaml")].each do |path|
-        record = YAML.safe_load(File.read(path, encoding: "UTF-8"), permitted_classes: [Date, Time])
-        @by_id[record["id"]] = record if record.is_a?(Hash) && record["id"]
-      end
-    end
-
-    def image?(r) = Data.kind(r) == "object" && (r["type"] == "object:image" || r["kind"] == "image") && image_url(r)
+    def image?(r) = r["type"] == "object" && r["kind"] == "image" && image_url(r)
 
     def build_albums
       @photos = @by_id.values.select { |r| image?(r) && album_of(r) }
@@ -207,7 +215,7 @@ module Photos
     def build_streams
       streams = {}
       @by_id.each_value do |r|
-        next unless image?(r) && (folder = self[r["parent"]]) && folder["parent"] == PEOPLE_FOLDER_ID
+        next unless image?(r) && (folder = self[r["parent"]]) && folder["parent"] == @people_folder
         owner = self[r["owner"]] or next
         handle = Data.handle(owner) or next
         (streams[handle] ||= Stream.new(name: label(owner), url: "/~/#{handle}/", photos: [])).photos << r
@@ -247,7 +255,7 @@ module Photos
     # The album a picture lies in (its parent), if the parent is an album.
     def album_of(photo)
       folder = self[photo["parent"]]
-      folder if folder && Data.album?(folder)
+      folder if folder && album?(folder)
     end
   end
 
@@ -304,7 +312,7 @@ module Photos
         commit = ->(dir) { (`git -C #{dir.to_s.shellescape} rev-parse --short=7 HEAD 2>/dev/null`.strip.then { |c| c.empty? ? nil : c }) }
         ENV["TZ"] ||= "Europe/Berlin"
         time = Time.now
-        stamp = ["Gebaut am #{time.strftime("%d.%m.%Y, %H:%M")}", "Code #{commit.(ROOT) || "unbekannt"}", "Daten #{commit.(config.data_dir) || "unbekannt"}"]
+        stamp = ["Gebaut am #{time.strftime("%d.%m.%Y, %H:%M")}", "Code #{commit.(ROOT) || "unbekannt"}", "Daten #{data.meta["commit"].to_s[0, 7].then { |c| c.empty? ? "unbekannt" : c }}"]
         stamp.join(" · ")
       end
     end
@@ -326,12 +334,12 @@ module Photos
     end
 
     # A picture without a license is all rights reserved.
-    def license_label(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 0) || photo["license"]
+    def license_label(photo) = data.label_of("object.license", photo["license"] || ALL_RIGHTS)[0]
 
-    def license_url(photo) = LICENSES.dig(photo["license"] || ALL_RIGHTS, 1)
+    def license_url(photo) = data.label_of("object.license", photo["license"] || ALL_RIGHTS)[1]
 
     # The licenses as the page script needs them: [key, label, url].
-    def licenses_json = JSON.generate(LICENSES.map { |key, (label, url)| [key, label, url] })
+    def licenses_json = JSON.generate(data.labels.fetch("object.license", {}).map { |key, (label, url)| [key, label, url] })
   end
 
   class Builder
@@ -374,7 +382,7 @@ module Photos
 
       FileUtils.rm_rf(@config.out_dir)
       FileUtils.mv(@tmp, @config.out_dir)
-      puts format("Built %d pages (%d albums, %d photos) from %s in %.2fs", @pages.size, @data.albums.size, @data.photos.size, @config.data_dir, Time.now - started)
+      puts format("Built %d pages (%d albums, %d photos) from %s in %.2fs", @pages.size, @data.albums.size, @data.photos.size, @config.database_file, Time.now - started)
     end
 
     private

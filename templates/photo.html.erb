@@ -33,8 +33,8 @@
 <% end -%>
       <dt>Lizenz</dt>
       <dd data-field="license"><%= license_url(photo) ? %(<a href="#{h license_url(photo)}" rel="license">#{h license_label(photo)}</a>) : h(license_label(photo)) %></dd>
-<% if data.public_tags(photo).any? -%>
-      <dt>Tags</dt><dd><%= data.public_tags(photo).map { |t| h(t) }.join(", ") %></dd>
+<% if data.tags(photo).any? -%>
+      <dt>Tags</dt><dd><%= data.tags(photo).map { |t| h(t) }.join(", ") %></dd>
 <% end -%>
     </dl>
     <div class="owner" hidden>
