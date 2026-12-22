@@ -1,0 +1,12 @@
+# Pages project of the photo site of the end-to-end tests (fotos.test.schnackenburg.de), made of the data of database-test. See wrangler.production.toml.
+name = "schnackenburg-photos-test"
+pages_build_output_dir = "_site"
+compatibility_date = "2026-09-01"
+
+[[env.production.services]]
+binding = "API"
+service = "schnackenburg-api-worker-test"
+
+[[env.preview.services]]
+binding = "API"
+service = "schnackenburg-api-worker-test"
