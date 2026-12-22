@@ -64,7 +64,7 @@ class PhotosTest < Minitest::Test
 
   def test_a_database_of_another_form_is_an_error_and_one_without_entries_a_site_without_pictures
     error = assert_raises(RuntimeError) { Photos::Database.new(database(version: 2)) }
-    assert_match(/version 2, this reads version 3/, error.message)
+    assert_match(/version 2, this reads version 4/, error.message)
     files = build
     assert_includes files.keys, "index.html"
     assert_equal [], JSON.parse(files["photos.json"]).keys

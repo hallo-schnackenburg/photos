@@ -83,7 +83,7 @@ module Photos
   # (labels) and what the data knows beside the entries (meta). A database without entries gives a site without pictures.
   class Database
     # The form of entries.sqlite this reads (editor: core/scripts/sqlite-write.ts, SQLITE_VERSION): another one is an error, not a guess.
-    VERSION = 3
+    VERSION = 4
 
     attr_reader :records, :labels, :meta
 
