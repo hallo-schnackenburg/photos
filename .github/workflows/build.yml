@@ -7,8 +7,8 @@
 #   ref     `main`: the entries.sqlite of the branch `artifacts`; `pr/<number>`: the one the pull request made (branch `previews`), the address of its deployment is then put into a
 #           comment of the pull request
 #
-# Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID, and the variable FILES_BASE_URL (the public address of the
-# object storage, https://<bucket>.<endpoint host>); optionally the variables BASE_URL (the address of the site) and ID_BASE_URL (the sign-in service); without them the addresses follow the environment (fotos./id. + schnackenburg.de for production, + dev.schnackenburg.de for database-dev).
+# Needs the secrets CLOUDFLARE_API_TOKEN (Cloudflare Pages: Edit) and CLOUDFLARE_ACCOUNT_ID;
+# optionally the variables BASE_URL (the address of the site) and ID_BASE_URL (the sign-in service); without them the addresses follow the environment (fotos./id. + schnackenburg.de for production, + dev.schnackenburg.de for database-dev).
 # The pictures API (functions/api, wrangler.<environment>.toml) is bound to the api Worker of that environment (schnackenburg-api-worker-dev, ...): it has to be deployed first.
 
 name: build
@@ -81,7 +81,6 @@ jobs:
           cp "$database" tmp/entries.sqlite
       - name: Build
         env:
-          FILES_BASE_URL: ${{ vars.FILES_BASE_URL }}
           BASE_URL: ${{ vars.BASE_URL }}
           ID_BASE_URL: ${{ vars.ID_BASE_URL }}
           PREVIEW: ${{ (inputs.branch != '' || (inputs.ref != '' && inputs.ref != 'main')) && 'yes' || '' }}
@@ -97,8 +96,8 @@ jobs:
           env="${SOURCE#*/}"; env="${env#database-}"
           if [ "$env" = production ]; then domain=schnackenburg.de; else domain="$env.schnackenburg.de"; fi
           export BASE_URL="${BASE_URL:-https://fotos.$domain}"
-          # The pictures of the tests are in a bucket of their own.
-          if [ "$env" = test ]; then export FILES_BASE_URL=https://schnackenburg-database-test.nbg1.your-objectstorage.com; fi
+          # The bucket of this environment: schnackenburg-database-production, schnackenburg-database-dev, ...
+          export FILES_BASE_URL="https://schnackenburg-${SOURCE#*/}.nbg1.your-objectstorage.com"
           if [ -z "$ID_BASE_URL" ]; then
             # A preview (of a pull request of the code or of the data) is on <something>.pages.dev, where the cookie of the sign-in service does not
             # work: it uses the sign-in of the Worker of dev (editor/api/src/dev-login.ts), at the same origin.
