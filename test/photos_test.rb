@@ -109,8 +109,8 @@ class PhotosTest < Minitest::Test
 
   def test_the_maker_links_to_the_page_of_the_person_only_when_the_person_has_a_handle
     write("entities", CARL, "type" => "person", "name" => "Carl Ohne Handle")
-    photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] })
-    photo("01dddddddddddddddddddddd02", "origin" => { "by" => [CARL] })
+    photo("01dddddddddddddddddddddd01", "made_by" => [ANNA])
+    photo("01dddddddddddddddddddddd02", "made_by" => [CARL])
     files = build
     pages = files.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert_equal 1, pages.count { |p| p.include?('href="/~/anna/"') }
@@ -133,9 +133,9 @@ class PhotosTest < Minitest::Test
   end
 
   def test_every_person_with_a_handle_has_a_page_with_their_pictures_newest_first
-    photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] }, "date" => "2026-11-01")
-    photo("01dddddddddddddddddddddd02", "origin" => { "by" => [ANNA] }, "date" => "2026-11-28")
-    photo("01dddddddddddddddddddddd03", "origin" => { "by" => [BERT] })
+    photo("01dddddddddddddddddddddd01", "made_by" => [ANNA], "date" => "2026-11-01")
+    photo("01dddddddddddddddddddddd02", "made_by" => [ANNA], "date" => "2026-11-28")
+    photo("01dddddddddddddddddddddd03", "made_by" => [BERT])
     files = build
     page = files["~/anna/index.html"]
     assert_includes page, "Anna Beispiel"
@@ -191,7 +191,7 @@ class PhotosTest < Minitest::Test
 
   def test_a_person_the_team_connected_with_an_account_leads_to_its_page_and_their_pictures_are_there
     write("entities", CARL, "type" => "person", "name" => "Carl der Fotograf")
-    write("objects", "01dddddddddddddddddddddd09", "type" => "object", "kind" => "image", "title" => "Von Carl", "parent" => FOLDER, "origin" => { "by" => [CARL] }, "files" => [{ "role" => "main", "path" => "files/x.jpg" }])
+    write("objects", "01dddddddddddddddddddddd09", "type" => "object", "kind" => "image", "title" => "Von Carl", "parent" => FOLDER, "made_by" => [CARL], "files" => [{ "role" => "main", "path" => "files/x.jpg" }])
     page = build.find { |path, _| path.start_with?("album/") && path.include?("von-carl") }.last
     assert_includes page, '<span class="chip">Carl der Fotograf</span>'
 
@@ -293,7 +293,7 @@ class PhotosTest < Minitest::Test
   end
 
   def test_the_own_page_before_it_is_built_is_the_same_as_a_built_one
-    photo("01dddddddddddddddddddddd01", "origin" => { "by" => [ANNA] })
+    photo("01dddddddddddddddddddddd01", "made_by" => [ANNA])
     files = build
     own = files["404.html"][%r{<template data-own-page>(.*)</template>}m, 1]
     built = files["~/anna/index.html"]

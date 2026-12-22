@@ -9,7 +9,7 @@ require "shellwords"
 # The photos of Schnackenburg: albums and their pictures, from the database of the data repository (entries.sqlite, made by the editor:
 # core/src/sqlite-rows.ts), like the other clients. An album is a folder of objects of the subtype album
 # (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
-# A picture is made by its `origin.by`, else by its `owner` if that is an account (who uploaded it). A license is optional:
+# A picture is made by its `made_by`, else by its `owner` if that is an account (who uploaded it). A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
@@ -136,9 +136,9 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `origin.by`, else the person who uploaded it.
+    # Who made the picture: the people and organizations of `made_by`, else the person who uploaded it.
     def makers(photo)
-      by = Array(photo.dig("origin", "by")).filter_map { |id| self[id] }
+      by = Array(photo["made_by"]).filter_map { |id| self[id] }
       return by if by.any?
       # The account that uploaded a picture is only named when nobody wrote a credit line (the credit says who really took the picture); an owner
       # that is a person or an organization is a lender, and no maker.
