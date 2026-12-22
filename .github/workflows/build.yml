@@ -97,12 +97,13 @@ jobs:
           env="${SOURCE#*/}"; env="${env#database-}"
           if [ "$env" = production ]; then domain=schnackenburg.de; else domain="$env.schnackenburg.de"; fi
           export BASE_URL="${BASE_URL:-https://fotos.$domain}"
+          # The pictures of the tests are in a bucket of their own.
+          if [ "$env" = test ]; then export FILES_BASE_URL=https://schnackenburg-database-test.nbg1.your-objectstorage.com; fi
           if [ -z "$ID_BASE_URL" ]; then
-            if [ "${SOURCE#*/}" = database-production ]; then export ID_BASE_URL=https://id.schnackenburg.de
             # A preview (of a pull request of the code or of the data) is on <something>.pages.dev, where the cookie of the sign-in service does not
             # work: it uses the sign-in of the Worker of dev (editor/api/src/dev-login.ts), at the same origin.
-            elif [ -n "$PREVIEW" ]; then export ID_BASE_URL=/api/dev-id
-            else export ID_BASE_URL=https://id.dev.schnackenburg.de; fi
+            if [ -n "$PREVIEW" ] && [ "$env" != production ]; then export ID_BASE_URL=/api/dev-id
+            else export ID_BASE_URL="https://id.$domain"; fi
           fi
           # Page views are counted (Cloudflare Web Analytics, no cookies) on the production site only, never in a preview; the token is the
           # repository variable bin/infra apply sets (infra.yaml `analytics`).
