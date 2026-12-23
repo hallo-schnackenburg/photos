@@ -21,14 +21,10 @@
 <% unless date_de(photo["date"]).empty? -%>
       <dt>Datum</dt><dd><%= date_de(photo["date"]) %></dd>
 <% end -%>
-<% if credit(photo) || makers.any? -%>
+<% if makers.any? -%>
       <dt>Foto</dt>
       <dd>
-<% if makers.any? -%>
 <%= makers.map { |m| (url = data.person_url(m)) ? %(<a class="chip" href="#{h url}">#{h data.label(m)}</a>) : %(<span class="chip">#{h data.label(m)}</span>) }.join %>
-<% else -%>
-        <%= h credit(photo) %>
-<% end -%>
       </dd>
 <% end -%>
       <dt>Lizenz</dt>

@@ -14,6 +14,9 @@ require "shellwords"
 module Photos
   ROOT = File.expand_path("..", __dir__)
 
+  # What an id looks like: one that leads nowhere is not taken for a name.
+  ID = /\A[0-9a-hjkmnp-tv-z]{26}\z/
+
   # Reads NAME=value lines of `.env` in the project folder into ENV (for bin/build and bin/serve). What is set in the environment already stays.
   def self.load_env_file(path = File.join(ROOT, ".env"))
     return unless File.file?(path)
@@ -136,13 +139,12 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `made_by`, else the person who uploaded it.
+    # Who made the picture: the people and organizations of `made_by`, or a name without an entry, else the person who uploaded it.
     def makers(photo)
-      by = Array(photo["made_by"]).filter_map { |id| self[id] }
+      by = Array(photo["made_by"]).filter_map { |who| self[who] || (who.match?(ID) ? nil : { "name" => who }) }
       return by if by.any?
-      # The account that uploaded a picture is only named when nobody wrote a credit line (the credit says who really took the picture); an owner
-      # that is a person or an organization is a lender, and no maker.
-      holder = self[photo["owner"]] if photo["credit"].to_s.empty?
+      # An owner that is a person or an organization is a lender, and no maker.
+      holder = self[photo["owner"]]
       holder && holder["type"] == "account" ? [holder] : []
     end
 
@@ -326,11 +328,6 @@ module Photos
       # style.css imports the shared files: the newest of them counts, so a change there is not served from the cache
       time = name == "style.css" ? Dir.glob(File.join(ROOT, "assets", "**", "*.css")).map { |f| File.mtime(f).to_i }.max : File.mtime(path).to_i
       "/assets/#{name}?v=#{time}"
-    end
-
-    # The line under a picture: the credit as it was written, else the makers.
-    def credit(photo)
-      photo["credit"] || data.makers(photo).map { |m| data.label(m) }.join(", ").then { |t| t.empty? ? nil : "Foto: #{t}" }
     end
 
     # A picture without a license is all rights reserved.

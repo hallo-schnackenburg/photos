@@ -147,9 +147,11 @@ class PhotosTest < Minitest::Test
     assert_includes files["sitemap.xml"], "/~/anna/"
   end
 
-  def test_credit_line_is_shown_without_a_maker
-    photo("01dddddddddddddddddddddd01", "credit" => "© Foto: Jemand")
-    assert(build.values.any? { |t| t.include?("© Foto: Jemand") })
+  def test_a_maker_without_an_entry_is_shown_with_the_name
+    photo("01dddddddddddddddddddddd01", "made_by" => ["Otto Kiehn", "01zzzzzzzzzzzzzzzzzzzzzzzz"])
+    pages = build.values
+    assert(pages.any? { |t| t.include?(%q(<span class="chip">Otto Kiehn</span>)) })
+    refute(pages.any? { |t| t.include?("01zzzzzzzzzzzzzzzzzzzzzzzz") })
   end
 
   def test_pictures_outside_of_albums_are_not_shown
@@ -334,10 +336,10 @@ class PhotosTest < Minitest::Test
     refute(pages.any? { |p| p.include?("Carl Leihgeber") || p.include?("/~/bert/") })
   end
 
-  def test_the_credit_of_a_picture_comes_before_its_owner
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "credit" => "© Jemand")
+  def test_the_maker_of_a_picture_comes_before_its_owner
+    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "made_by" => ["Otto Kiehn"])
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
-    assert(pages.any? { |p| p.include?("© Jemand") })
+    assert(pages.any? { |p| p.include?("Otto Kiehn") })
     refute(pages.any? { |p| p.include?("/anna/") })
   end
   def test_favicon_has_the_colour_of_the_environment
