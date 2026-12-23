@@ -80,13 +80,17 @@ server = WEBrick::HTTPServer.new(
   Logger: QuietLog.new($stderr, WEBrick::Log::WARN)
 )
 
-# Reached by the name or address of this machine (a phone in the same network), the pages must not point to localhost: that is the phone itself.
-# The built pages name the sign-in service and the return address as localhost; here they are made to name this machine.
-LOCAL_NAMES = %w[localhost 127.0.0.1 ::1].freeze
+# Reached by the name or address of this machine (a phone in the same network), the pages must not name the sign-in service and themselves by their local
+# names (`.localhost`, given by bin/infra local): to the phone that is the phone itself. They get the address of this machine and the ports instead.
+LOCAL_NAME = /(\A|\.)localhost\z|\A127\.0\.0\.1\z|\A::1\z/
+ID_PORT = 8790
 for_machine = lambda do |req, html|
   host = req.host.to_s
-  next html if host.empty? || LOCAL_NAMES.include?(host)
-  html.gsub("http://localhost:", "http://#{host}:").gsub("http%3A%2F%2Flocalhost%3A", "http%3A%2F%2F#{host}%3A")
+  next html if host.empty? || host.match?(LOCAL_NAME)
+  { config.id_base_url => ID_PORT, config.base_url => port }.reduce(html) do |text, (address, at)|
+    here = "http://#{host}:#{at}"
+    text.gsub(address, here).gsub(CGI.escape(address), CGI.escape(here))
+  end
 end
 
 # What the Pages Function does in Cloudflare: /api goes to the api Worker (npm run local:api in editor), on the same address, on the same address.
@@ -95,8 +99,8 @@ server.mount_proc("/api") do |req, res|
   uri = URI("#{api}#{req.unparsed_uri}")
   upstream = Net::HTTP.const_get(req.request_method.capitalize).new(uri)
   %w[cookie content-type origin].each { |name| upstream[name] = req[name] if req[name] }
-  # The Worker knows this site as localhost; a call from the same machine by its address is the same site.
-  upstream["origin"] = "http://localhost:#{port}" if req["origin"] && !LOCAL_NAMES.include?(req.host.to_s)
+  # The Worker knows this site by its local name; a call by the address of this machine is the same site.
+  upstream["origin"] = config.base_url if req["origin"] && !req.host.to_s.match?(LOCAL_NAME)
   upstream.body = req.body if req.body
   answer = Net::HTTP.start(uri.host, uri.port) { |http| http.request(upstream) }
   res.status = answer.code.to_i
