@@ -19,7 +19,7 @@ Settings (environment variables):
 | `BASE_URL`       | `https://fotos.schnackenburg.de` | canonical URLs, sitemap |
 | `SITE_NAME`      | `Schnackenburg Fotos`            | title |
 | `NOINDEX`        | –                               | `1`: not for search engines; the build workflow sets it for everything but the production data |
-| `ENVIRONMENT` | `local` | `production`, `dev` or `test`: the colour of the icon in the tab; the build workflow sets it (a preview is `dev`) |
+| `ENVIRONMENT` | `local` | `production`, `staging`, `dev` or `test`: the colour of the icon in the tab; the build workflow sets it (the preview of a submission is `dev`) |
 | `WEB_ANALYTICS_TOKEN` | –                          | the token of the site at Cloudflare Web Analytics: the pages count their views (no cookies) (not on the pages behind a link, such as the upload page); the build workflow takes it from the repository variable WEB_ANALYTICS_TOKEN (set by `bin/infra apply`), for the production site only |
 
 What is shown: objects of the type `object:image` whose parent is an album, a folder of objects of the subtype album (`folder:album`). An album may lie anywhere: free-standing (an event with pictures of several people). Everything in an album is public; pictures outside albums (the archive) are not shown. Each picture lies in exactly one album.
