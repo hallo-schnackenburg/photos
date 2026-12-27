@@ -124,7 +124,7 @@ async function compose(files) {
   cancel.addEventListener('click', () => panel.remove())
   panel.addEventListener('submit', async (event) => {
     event.preventDefault()
-    if (!(await ask('Du hast die Rechte an den Fotos und stimmst der Veröffentlichung unter CC BY 4.0 (Namensnennung) zu?', 'Ja, genau', 'Nein'))) return
+    if (!(await ask('Du hast die Rechte an den Fotos und stimmst der Veröffentlichung zu?', 'Ja, genau', 'Nein'))) return
     panel.querySelectorAll('input, textarea, button').forEach((control) => (control.disabled = true))
     const lock = await keepAwake()
     const leaving = (e) => e.preventDefault()
@@ -139,7 +139,7 @@ async function compose(files) {
         group.forEach(({ item, prepared }, i) => {
           advance()
           const { entry, uploads } = prepared
-          put({ id: ids[i], sha256: entry.sha256, title: item.title.value.trim() || entry.original_name.replace(/\.[^.]+$/, ''), caption: item.caption.value.trim() || undefined, license: 'cc_by', preview: pathOf(uploads, 'preview'), web: pathOf(uploads, 'web'), width: entry.width, height: entry.height })
+          put({ id: ids[i], sha256: entry.sha256, title: item.title.value.trim() || entry.original_name.replace(/\.[^.]+$/, ''), caption: item.caption.value.trim() || undefined, preview: pathOf(uploads, 'preview'), web: pathOf(uploads, 'web'), width: entry.width, height: entry.height })
           item.node.remove()
           items.splice(items.indexOf(item), 1)
         })
