@@ -164,8 +164,8 @@ class PhotosTest < Minitest::Test
   def test_the_albums_of_people_are_no_albums_and_their_pictures_are_on_the_page_of_the_person
     write("folders", PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
     write("folders", PERSONAL, "type" => "folder:album", "parent" => PEOPLE_FOLDER_ID, "of" => "object", "name" => "Anna Beispiel")
-    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => ANNA, "date" => "2026-12-01")
-    photo("01dddddddddddddddddddddd03", "parent" => PERSONAL, "title" => "Älter", "owner" => ANNA, "date" => "2026-01-01")
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "uploaded_by" => ANNA, "date" => "2026-12-01")
+    photo("01dddddddddddddddddddddd03", "parent" => PERSONAL, "title" => "Älter", "uploaded_by" => ANNA, "date" => "2026-01-01")
     files = build
     refute_includes files.keys.join, "anna-beispiel"
     refute_includes files.keys.join, "album/"
@@ -187,7 +187,7 @@ class PhotosTest < Minitest::Test
     write("accounts", CARL, "type" => "account", "name" => "Carl Ohne Handle", "handle" => "Carl Ohne")
     write("folders", PEOPLE_FOLDER_ID, "type" => "folder", "of" => "object", "name" => "Personen")
     write("folders", PERSONAL, "type" => "folder:album", "parent" => PEOPLE_FOLDER_ID, "of" => "object", "name" => "Carl")
-    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "owner" => CARL)
+    photo("01dddddddddddddddddddddd04", "parent" => PERSONAL, "title" => "Im Stream", "uploaded_by" => CARL)
     refute build.values.join.include?("Im Stream")
   end
 
@@ -322,22 +322,14 @@ class PhotosTest < Minitest::Test
     assert_match %r{\A/album/lichterfest-2026/bild-01[^/]*/\z}, index["01dddddddddddddddddddddd01"]
   end
 
-  def test_a_picture_is_credited_to_its_owner_when_uploaded_and_nobody_else_is_named
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA)
+  def test_a_picture_is_credited_to_who_uploaded_it_and_nobody_else_is_named
+    photo("01dddddddddddddddddddddd01", "uploaded_by" => ANNA)
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?(%q(href="/~/anna/")) })
   end
 
-  def test_an_owner_that_is_a_person_lent_the_original_and_is_no_maker
-    write("entities", CARL, "type" => "person", "name" => "Carl Leihgeber")
-    write("accounts", BERT, "type" => "account", "name" => "Bert Ohne", "handle" => "bert", "person" => CARL)
-    photo("01dddddddddddddddddddddd01", "owner" => CARL)
-    pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
-    refute(pages.any? { |p| p.include?("Carl Leihgeber") || p.include?("/~/bert/") })
-  end
-
-  def test_the_maker_of_a_picture_comes_before_its_owner
-    photo("01dddddddddddddddddddddd01", "owner" => ANNA, "made_by" => ["Otto Kiehn"])
+  def test_the_maker_of_a_picture_comes_before_who_uploaded_it
+    photo("01dddddddddddddddddddddd01", "uploaded_by" => ANNA, "made_by" => ["Otto Kiehn"])
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?("Otto Kiehn") })
     refute(pages.any? { |p| p.include?("/anna/") })

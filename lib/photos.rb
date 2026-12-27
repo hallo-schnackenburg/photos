@@ -9,7 +9,7 @@ require "shellwords"
 # The photos of Schnackenburg: albums and their pictures, from the database of the data repository (entries.sqlite, made by the editor:
 # core/src/sqlite-rows.ts), like the other clients. An album is a folder of objects of the subtype album
 # (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
-# A picture is made by its `made_by`, else by its `owner` if that is an account (who uploaded it). A license is optional:
+# A picture is made by its `made_by`, else by the account that uploaded it (`uploaded_by`). A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
@@ -143,9 +143,7 @@ module Photos
     def makers(photo)
       by = Array(photo["made_by"]).filter_map { |who| self[who] || (who.match?(ID) ? nil : { "name" => who }) }
       return by if by.any?
-      # An owner that is a person or an organization is a lender, and no maker.
-      holder = self[photo["owner"]]
-      holder && holder["type"] == "account" ? [holder] : []
+      [self[photo["uploaded_by"]]].compact
     end
 
     # The handle of an account if it can stand in an address.
@@ -213,14 +211,14 @@ module Photos
       end
     end
 
-    # The pictures in the album of a person (in Personen) whose owner has a handle; one stream per person, its pages under the page of the person.
+    # The pictures in the album of a person (in Personen) whose uploader has a handle; one stream per person, its pages under the page of the person.
     def build_streams
       streams = {}
       @by_id.each_value do |r|
         next unless image?(r) && (folder = self[r["parent"]]) && folder["parent"] == @people_folder
-        owner = self[r["owner"]] or next
-        handle = Data.handle(owner) or next
-        (streams[handle] ||= Stream.new(name: label(owner), url: "/~/#{handle}/", photos: [])).photos << r
+        uploader = self[r["uploaded_by"]] or next
+        handle = Data.handle(uploader) or next
+        (streams[handle] ||= Stream.new(name: label(uploader), url: "/~/#{handle}/", photos: [])).photos << r
       end
       streams.each_value do |stream|
         stream.photos.sort_by! { |p| [p["date"].to_s, p["title"].to_s] }.reverse!
