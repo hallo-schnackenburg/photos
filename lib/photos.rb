@@ -9,7 +9,7 @@ require "shellwords"
 # The photos of Schnackenburg: albums and their pictures, from the database of the data repository (entries.sqlite, made by the editor:
 # core/src/sqlite-rows.ts), like the other clients. An album is a folder of objects of the subtype album
 # (`folder:album`) and lies anywhere; what lies in an album is public. People add pictures through the upload link of an album (/hochladen/).
-# A picture is made by its `made_by`, else by the account that uploaded it (`uploaded_by`). A license is optional:
+# A picture is made by its `made_by`; who uploaded it (`uploaded_by`) is not named with it, but has it on their page. A license is optional:
 # without one all rights are reserved.
 module Photos
   ROOT = File.expand_path("..", __dir__)
@@ -139,11 +139,9 @@ module Photos
       "#{config.files_base_url}/#{path || file["path"]}"
     end
 
-    # Who made the picture: the people and organizations of `made_by`, or a name without an entry, else the person who uploaded it.
+    # Who made the picture: the people and organizations of `made_by`, or a name without an entry. Who uploaded it need not have made it.
     def makers(photo)
-      by = Array(photo["made_by"]).filter_map { |who| self[who] || (who.match?(ID) ? nil : { "name" => who }) }
-      return by if by.any?
-      [self[photo["uploaded_by"]]].compact
+      Array(photo["made_by"]).filter_map { |who| self[who] || (who.match?(ID) ? nil : { "name" => who }) }
     end
 
     # The handle of an account if it can stand in an address.
@@ -152,7 +150,7 @@ module Photos
       record["type"] == "account" && handle.match?(/\A[a-z0-9][a-z0-9-]*\z/) ? handle : nil
     end
 
-    # The account a maker has: the maker is one (whoever uploaded the picture), or a person the team connected with one (the oldest, if several).
+    # The account a maker has: it is one, or a person the team connected with one (the oldest, if several).
     def account_of(record)
       return record if record["type"] == "account"
       (@accounts ||= @by_id.values.select { |r| Data.handle(r) && r["person"] }.sort_by { |r| r["id"] }.group_by { |r| r["person"] }.transform_values(&:first))[record["id"]]
@@ -235,6 +233,7 @@ module Photos
       end
     end
 
+    # The page of a person has the pictures they made and those they uploaded.
     def build_people
       found = {}
       @by_id.each_value do |r|
@@ -242,8 +241,8 @@ module Photos
         found[handle] = Person.new(id: r["id"], handle: handle, name: label(r), photos: [])
       end
       @photos.each do |photo|
-        makers(photo).each do |maker|
-          person = found[(account = account_of(maker)) && Data.handle(account)] or next
+        [*makers(photo), self[photo["uploaded_by"]]].compact.each do |who|
+          person = found[(account = account_of(who)) && Data.handle(account)] or next
           person.photos << photo unless person.photos.include?(photo)
         end
       end

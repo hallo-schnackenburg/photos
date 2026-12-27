@@ -322,13 +322,16 @@ class PhotosTest < Minitest::Test
     assert_match %r{\A/album/lichterfest-2026/bild-01[^/]*/\z}, index["01dddddddddddddddddddddd01"]
   end
 
-  def test_a_picture_is_credited_to_who_uploaded_it_and_nobody_else_is_named
+  def test_who_uploaded_a_picture_is_not_named_as_its_maker_but_has_it_on_their_page
     photo("01dddddddddddddddddddddd01", "uploaded_by" => ANNA)
-    pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
-    assert(pages.any? { |p| p.include?(%q(href="/~/anna/")) })
+    files = build
+    pages = files.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
+    refute_empty pages
+    refute(pages.any? { |p| p.include?("/~/anna/") || p.include?("Anna Beispiel") || p.include?("<dt>Foto</dt>") })
+    assert_includes files["~/anna/index.html"], '<li data-id="01dddddddddddddddddddddd01"'
   end
 
-  def test_the_maker_of_a_picture_comes_before_who_uploaded_it
+  def test_the_maker_of_a_picture_is_named_and_not_who_uploaded_it
     photo("01dddddddddddddddddddddd01", "uploaded_by" => ANNA, "made_by" => ["Otto Kiehn"])
     pages = build.select { |k, _| k.start_with?("album/lichterfest-2026/bild-") }.values
     assert(pages.any? { |p| p.include?("Otto Kiehn") })
