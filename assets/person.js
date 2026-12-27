@@ -124,7 +124,7 @@ async function compose(files) {
   cancel.addEventListener('click', () => panel.remove())
   panel.addEventListener('submit', async (event) => {
     event.preventDefault()
-    if (!(await ask('Du hast die Rechte an den Fotos und stimmst der Veröffentlichung unter CC BY 4.0 zu?', 'Ja, genau', 'Nein'))) return
+    if (!(await ask('Du hast die Rechte an den Fotos und stimmst der Veröffentlichung unter CC BY 4.0 (Namensnennung) zu?', 'Ja, genau', 'Nein'))) return
     panel.querySelectorAll('input, textarea, button').forEach((control) => (control.disabled = true))
     const lock = await keepAwake()
     const leaving = (e) => e.preventDefault()
