@@ -178,7 +178,9 @@ class PhotosTest < Minitest::Test
     assert_includes page, 'data-album="/~/anna/"'
     assert_includes page, 'rel="next" href="/~/anna/aelter-dddd03/"'
     refute_includes page, "<dt>Album</dt>"
-    assert_includes page, 'href="/~/anna/">Anna Beispiel</a>'
+    # not named as its maker, but there is a way back to the page of the person
+    assert_includes page, '<dt>Seite</dt><dd><a class="chip" href="/~/anna/">Anna Beispiel</a></dd>'
+    refute_includes page, "<dt>Foto</dt>"
     assert_equal "/~/anna/im-stream-dddd04/", JSON.parse(files["photos.json"])["01dddddddddddddddddddddd04"]
     assert_includes files["sitemap.xml"], "/~/anna/im-stream-dddd04/"
   end
